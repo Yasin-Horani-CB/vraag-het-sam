@@ -6,7 +6,7 @@ updated: 2026-12-03
 # Home — Vraag het Sam knowledge vault
 
 > **Start here.** This vault holds the knowledge for the **Vraag het Sam HR RAG backend** (a Consumentenbond graduation project, Feb–Jul 2027).
-> **Status (2026-12-03): only the project skeleton exists** (YAS-37: FastAPI `/health`, Docker Compose, tests, CI). No RAG logic yet. Everything else under architecture describes the *planned* system as derived from [[Source Documents|the source documents]]. Each note says whether it is ✅ decided, 🟡 proposed or ❓ open. Layer notes that have code contain a **Code map**. Progress: [[Implementation Plan#Task order]].
+> **Status (2026-12-03): only the project skeleton exists** (YAS-37: FastAPI `/health`, Docker Compose, tests, CI; YAS-70: dependency audit and protected `main`, see [[Implementation Plan#CI pipeline and the protected main branch]]). No RAG logic yet. Everything else under architecture describes the *planned* system as derived from [[Source Documents|the source documents]]. Each note says whether it is ✅ decided, 🟡 proposed or ❓ open. Layer notes that have code contain a **Code map**. Progress: [[Implementation Plan#Task order]].
 
 AI agents: read [[Agent Navigation Guide]] first (conventions, how to route a question).
 

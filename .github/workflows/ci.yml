@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"  # every Monday 06:17 UTC: catches newly published vulnerabilities
+  workflow_dispatch:      # run it by hand from the Actions tab
 
 permissions:
   contents: read
@@ -14,7 +17,11 @@ concurrency:
 
 defaults:
   run:
+    shell: bash  # explicit: GitHub then runs `bash -e -o pipefail`, so a failure inside a pipe fails
     working-directory: vraag het sam
+
+# The job names below are the required checks on the protected main branch. Never rename a job,
+# and never give a job an `if`: GitHub counts a skipped required check as passed.
 
 jobs:
   lint-and-unit-tests:
@@ -25,6 +32,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.12"
+      - name: Check that uv.lock matches pyproject.toml
+        run: uv lock --check
       - name: Install dependencies (exactly as locked)
         run: uv sync --locked
       - name: Lint
@@ -33,6 +42,19 @@ jobs:
         run: uv run ruff format --check .
       - name: Unit tests
         run: uv run pytest -m "not integration"
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.12"
+      - name: Install dependencies exactly as locked (this verifies every package hash)
+        run: uv sync --locked
+      - name: Audit every locked package against PyPI and OSV
+        run: sh scripts/audit-dependencies.sh "$RUNNER_TEMP/requirements.txt"
 
   integration-tests:
     name: Docker Compose and integration tests

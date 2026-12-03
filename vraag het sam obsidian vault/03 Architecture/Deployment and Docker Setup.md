@@ -36,6 +36,8 @@ These map to the config keys in [[TPL Code Scaffold - Module Layout#Config keys 
 | Follow the API logs | `docker compose logs -f api` |
 | Integration tests (real database and API; `--build` keeps the test image current) | `docker compose --profile test run --rm --build test` |
 | Lint and unit tests | `uv run ruff check . && uv run ruff format --check . && uv run pytest` |
+| Lock file still matches `pyproject.toml` | `uv lock --check` |
+| Dependency audit (known vulnerabilities, all locked packages, PyPI and OSV) | `uv sync --locked && sh scripts/audit-dependencies.sh`. `uv sync --locked` verifies the hashes. To run it in a container, copy the command from the code README, section *Dependency audit* |
 | Stop (data is kept) | `docker compose down` |
 | Reset the database (⚠️ deletes all data) | `docker compose down -v` |
 

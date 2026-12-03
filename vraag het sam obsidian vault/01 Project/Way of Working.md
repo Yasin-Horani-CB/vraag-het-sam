@@ -23,9 +23,12 @@ Up: [[Project Overview]] · Source: AP §4
 - **Issue tracker:** Linear workspace `vraag-het-sam`, team **YAS**: https://linear.app/vraag-het-sam/team/YAS/overview (reach it through the Linear MCP `linear-server`)
 
 ## Test-driven development ✅ (decided 2026-12-03)
-- Build one Linear task at a time, in the loop **red → green → refactor → update the vault → independent review → merge and push → wait for "next"**
+- Build one Linear task at a time, in the loop **red → green → refactor → update the vault → pull request and independent review → merge → wait for "next"**
 - A new test must **fail** before the code exists. A test that passes before the code exists is a wrong test
-- A fresh agent reviews each task and runs the tests again before anything is pushed
+- A fresh agent reviews each task and runs the tests again before anything is merged
+- `main` is protected (since YAS-70): every change arrives through a pull request, and only when the three CI checks are green (lint and unit tests, dependency audit, Docker Compose and integration tests)
+- Claude opens the pull request for each task. Claude merges it only after the independent review approves and CI is green
+- Before every review, Claude runs the *Before review* checklist itself. Each review gets one fix round, and then one focused re-review ([[Implementation Plan#Before review]])
 - Full loop, Definition of Done and task order: [[Implementation Plan]]
 
 ## Requirements

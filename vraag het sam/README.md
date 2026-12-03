@@ -49,7 +49,43 @@ docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
 
 Unit tests replace the database with fakes and need nothing running. Integration tests need the stack: start it first with `docker compose up -d --build --wait`.
 
-CI (`.github/workflows/ci.yml` in the repository root) runs lint, the unit tests and the integration tests on every pull request and on every push to `main`.
+## Dependency audit
+Every package version and hash is fixed in `uv.lock`. Three checks guard them:
+- `uv lock --check`: `uv.lock` still matches `pyproject.toml`.
+- `uv sync --locked`: every downloaded package matches its hash in `uv.lock`. A mismatch stops the install.
+- `scripts/audit-dependencies.sh`: checks every locked package against two databases of known vulnerabilities, PyPI and [OSV](https://osv.dev). It covers runtime and dev tools, and every platform. A finding fails the script.
+
+Run all three in a container, from the repository root (PowerShell):
+
+```powershell
+docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_LINK_MODE=copy -e GIT_CONFIG_COUNT=1 `
+  -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' python:3.12.16 `
+  sh -c "pip install -q uv==0.13.12 && uv lock --check && uv sync --locked -q && sh scripts/audit-dependencies.sh"
+```
+
+On Linux with uv installed, run `uv lock --check && uv sync --locked && sh scripts/audit-dependencies.sh` from this folder.
+
+If the audit finds a vulnerability:
+1. Upgrade the package: `uv lock --upgrade-package <name>`.
+2. Run the tests.
+3. Open a pull request.
+
+If no fixed version exists yet, decide with the product owner whether to accept the risk. To accept it:
+- add `--ignore-vuln <ID>` to the script, with a comment
+- add the ID to the Risk Register in the vault (a test checks this)
+
+Until then, every pull request stays red, because `main` is protected.
+
+## CI and the protected `main` branch
+CI (`.github/workflows/ci.yml` in the repository root) has three jobs:
+- **Lint and unit tests**, including the `uv.lock` check
+- **Dependency audit**
+- **Docker Compose and integration tests**
+
+They run on every pull request, on every push to `main`, every Monday morning (the weekly audit for new vulnerabilities) and on demand (Actions → CI → *Run workflow*). GitHub turns off scheduled runs in a public repository after 60 days without activity ([GitHub docs](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)). After a quiet period, check under Actions → CI that the weekly run is still enabled.
+
+`main` is protected. Changes arrive only through a pull request, and only when all three jobs are green on an up-to-date branch. This also applies to admins. The job names are the required checks, so never rename a job and never give a job an `if` (a skipped job counts as passed). A test guards both.
 
 ## Layout
 ```
