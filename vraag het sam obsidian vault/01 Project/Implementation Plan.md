@@ -123,6 +123,8 @@ Run the commands from the code folder `vraag het sam/`.
 |---|---|---|---|
 | Lint | ruff check and format | local, CI | `uv run ruff check .` · `uv run ruff format --check .` |
 | Unit | one module at a time; ports replaced by fakes; no network, no database | local, CI | `uv run pytest -m "not integration"` |
+
+⚠️ **On the Consumentenbond laptop** a local Python environment does not run: Microsoft Defender Exploit Guard (an IT rule) blocks the new `python.exe` in a venv. We do not work around the rule. Lint and unit tests run in a Linux container instead ([[Deployment and Docker Setup#Lint and unit tests without a local Python]]). CI uses the normal `uv` commands. The table below stays valid.
 | Integration | real PostgreSQL + pgvector in real containers | Docker Compose, CI | `docker compose --profile test run --rm test` |
 | Smoke | the stack starts and `/health` answers | Docker Compose, CI | `docker compose up -d --build --wait`, then open http://localhost:8000/health |
 | Evaluation | the 50 questions, kept apart from development ([[Evaluation Strategy]]) | later (Phase 5) | — |
@@ -140,7 +142,7 @@ Claude builds the **code tasks** in this order. Yasin owns the **non-code tasks*
 ### Code tasks (Claude, one at a time)
 | # | Linear | Task | Needs | Status |
 |---|---|---|---|---|
-| 1 | YAS-37 | Project setup: FastAPI skeleton, Docker Compose, pgvector, pytest, ruff, CI | uv + Python 3.12, Docker | 🔄 In Progress |
+| 1 | YAS-37 | Project setup: FastAPI skeleton, Docker Compose, pgvector, pytest, ruff, CI | uv + Python 3.12, Docker | 🔍 In Review |
 | 2 | YAS-38 | Embedding service in Docker (bge-m3) and the EmbeddingModel adapter | #1; provisional choice for ADR-004 🟡 | ⏳ |
 | 3 | YAS-39 | End-to-end RAG prototype on sample PDFs | #2; Claude API key and 2–3 sample PDFs (YAS-36) | ⏳ |
 | 4 | YAS-55 | PDF intake (docling) and admin add/replace/delete | #3; ADR-002 to ADR-004 decided (YAS-54) | ⏳ |
@@ -170,3 +172,4 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 | Date | Task | Result | Commits |
 |---|---|---|---|
 | 2026-12-03 | YAS-36 (part) | uv 0.13.12 and Python 3.12.16 installed with uv | — |
+| 2026-12-03 | YAS-37 | Red: 22 tests written first and all failed (missing modules, files and behaviour). Green: 25 unit tests and 4 integration tests pass; `ruff` is clean; `docker compose up -d --build --wait` works; `/health` is `ok`, and `503` with the database stopped. A local venv is blocked by a Defender rule, so lint and tests ran in a container. | `d7618aa` (red) |

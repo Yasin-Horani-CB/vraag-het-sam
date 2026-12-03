@@ -31,3 +31,16 @@ Flow: [[Flow - Document Lifecycle]]
 
 ## Contract stability 💡
 Version the API (`/v1`) from the start, because intranet Sam integration comes later → [[Growth and Extensibility]]
+
+## Code map ✅ (built in YAS-37)
+Code folder: `vraag het sam/src/vraaghetsam/` · run and test: [[Deployment and Docker Setup#Everyday commands]]
+
+| What | Where |
+|---|---|
+| FastAPI app factory, `app` for uvicorn | `api/main.py` (`create_app()`) |
+| `GET /health`: `200 {"status":"ok","database":"ok"}`, or `503 {"status":"unavailable","database":"unavailable"}`. It never returns error details | `api/routes_health.py` |
+| Composition root: builds the adapters and gives them to the routes with `Depends`. Tests replace them through `app.dependency_overrides` | `api/dependencies.py` |
+| Settings from environment variables; `database_url` is a `SecretStr` | `config.py` |
+
+Not built yet: the question and admin endpoints, authentication, input validation, the error model (YAS-55 to YAS-60).
+Tests: `tests/unit/test_health_endpoint.py`, `tests/unit/test_settings.py`, `tests/integration/test_running_api.py`.

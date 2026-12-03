@@ -1,7 +1,7 @@
 """YAS-37: container setup, configuration, CI and README follow the project rules.
 
 These tests read the project files. They guard the rules from ADR-005 and the Implementation Plan:
-pinned images, a non-root container, no secrets in git or in the image, and CI on every pull request.
+pinned images, a non-root container, no secrets in git or in the image, CI on every pull request.
 """
 
 import re
@@ -36,9 +36,12 @@ def env_example() -> dict[str, str]:
 
 
 def test_every_base_image_is_pinned() -> None:
-    images = re.findall(r"^FROM\s+(\S+)", read(PROJECT / "Dockerfile"), flags=re.MULTILINE)
+    dockerfile = read(PROJECT / "Dockerfile")
+    stage_names = set(re.findall(r"^FROM\s+\S+\s+AS\s+(\S+)", dockerfile, flags=re.MULTILINE))
+    references = re.findall(r"^FROM\s+(\S+)", dockerfile, flags=re.MULTILINE)
+    images = [reference for reference in references if reference not in stage_names]
 
-    assert images, "the Dockerfile needs at least one FROM line"
+    assert images, "the Dockerfile needs at least one FROM line with a real image"
     for image in images:
         assert ":" in image and not image.endswith(":latest"), f"pin a version for {image}"
 

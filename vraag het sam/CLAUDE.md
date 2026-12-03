@@ -5,7 +5,8 @@
 - **Opdrachtgever/eigenaar van de inhoud:** Mens & Werk (HR).
 - **LLM:** **Claude** staat vast (afgesproken met de werkgever). Welk model/tier en de toegangsroute zijn nog open.
 - **Context:** afstudeeropdracht HBO-ICT (deeltijd), uitgevoerd door een Java-backenddeveloper van de Consumentenbond.
-- **Status (dec 2026):** er is nog geen code. Start op 8 feb 2027.
+- **Status (dec 2026):** alleen het projectskelet bestaat (YAS-37: FastAPI `/health`, Docker Compose, tests, CI). Er is nog geen RAG-logica. Officiële start op 8 feb 2027. De code staat in deze map (`src/vraaghetsam/`, `tests/`); zie `README.md`.
+- **Let op, laptop van de Consumentenbond:** Defender Exploit Guard blokkeert de `python.exe` van een lokale venv (regel van IT, niet omzeilen). Draai lint en unittests in een container; het commando staat in `README.md` en in `Deployment and Docker Setup.md`.
 
 ## Kennisbank (lees deze eerst)
 De volledige context staat in de Obsidian-vault: `../vraag het sam obsidian vault/`

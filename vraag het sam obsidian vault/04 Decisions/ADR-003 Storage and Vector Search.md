@@ -25,3 +25,6 @@ Search quality · metadata filters · indexing time · updates and deletion · m
 
 ## Decision
 ❓ Pending (2027-04-09)
+
+## Provisional use in the prototype 🟡
+Since 2026-12-03 the Docker setup runs `pgvector/pgvector:0.8.7-pg17` so that the prototype tasks (YAS-37 to YAS-39) can start. This is a working assumption, **not** the decision. E3 and this ADR still decide, and the code stays behind ports so that a change remains cheap ([[Layer - Storage#Code map ✅ (built in YAS-37)]]).
