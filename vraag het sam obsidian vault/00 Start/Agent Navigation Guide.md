@@ -26,6 +26,8 @@ How an AI agent should use this vault. Back to [[Home]].
 | terms | [[Glossary]] |
 | risks / weak spots | [[Risk Register]] |
 | creating new artefacts or code | [[Templates Index]] |
+| building a task: TDD loop, review, push, next task | [[Implementation Plan]] |
+| running the stack, settings, Docker commands | [[Deployment and Docker Setup]] |
 
 ## Maintenance rules (future sessions)
 1. When code exists, add a `Code Map` section to each `Layer - …` note (paths, entry classes) instead of making parallel notes.

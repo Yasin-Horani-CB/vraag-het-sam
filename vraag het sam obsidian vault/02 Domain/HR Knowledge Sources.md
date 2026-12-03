@@ -13,7 +13,7 @@ Up: [[Home]] · Related: [[Layer - Document Ingestion]] · [[Layer - Storage]]
 ## To be determined in phase 1 ❓ (AP §1)
 - Number of documents
 - Size
-- **File formats** (💡 likely PDF, Word, intranet pages, SharePoint exports)
+- **File formats:** ✅ **PDF** (confirmed by the project owner, 2026-12-03)
 - **Versions** (how current versions are identified)
 - **Ownership** per document
 - User needs (which questions employees actually ask)

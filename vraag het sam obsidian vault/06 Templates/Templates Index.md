@@ -21,6 +21,7 @@ Copy a template and fill in the `{{placeholders}}`. In Obsidian you can set this
 - [[TPL API Endpoint Spec]]: an endpoint contract
 - [[TPL Prompt Spec]]: a versioned prompt for Claude
 - [[TPL Source Document Record]]: an HR source registration
-- [[TPL Code Scaffold - Module Layout]]: the package layout and port interfaces for Java **and** Python
+- [[TPL Code Scaffold - Module Layout]]: the package layout and port interfaces for Java **and** Python (Python + FastAPI is chosen)
+- [[TPL Docker Setup]]: `Dockerfile`, `docker-compose.yml` (API + pgvector, optional Chroma), `.env.example`, `.dockerignore`
 ## Process
 - [[TPL Sprint]] · [[TPL Meeting Notes]] · [[TPL Reflection]]

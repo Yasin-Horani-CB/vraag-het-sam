@@ -36,8 +36,12 @@ Lagen: Ingestion → Chunking/Indexing → Embedding → Storage | Retrieval →
 5. **Storingen** (Claude, DB, embedding): geef een nette foutmelding en log het. Geef nooit een ongegrond terugvalantwoord.
 6. **Reproduceerbaarheid:** log per antwoord het Claude-model en de versie, de promptversie, de retrieval-instellingen, de bronversies, de latency en de tokens.
 
+## Genomen besluiten
+- **ADR-001: Python + FastAPI** (besloten 3 dec 2026). Gebruik de officiële Anthropic Python SDK, pydantic en pytest. Structuur: de Python-variant in `06 Templates/TPL Code Scaffold - Module Layout.md`.
+- Brondocumenten zijn **PDF**.
+- **ADR-005: Docker** (besloten 3 dec 2026). De backend draait als Docker-image; lokaal en in de testomgeving gebruik je Docker Compose (`api` + database). Configuratie gaat via `.env` (nooit committen; `.env.example` wel). Startbestanden: `06 Templates/TPL Docker Setup.md`. Uitleg: `03 Architecture/Deployment and Docker Setup.md`.
+
 ## Open besluiten (deadline 9 april 2027)
-- ADR-001: Java of Python (vergelijk met een kleine, gelijkwaardige taak, en kies niet alleen op bekendheid)
 - ADR-002: modulaire applicatie of losse services
 - ADR-003: relationele DB met vectorzoekfunctie (bijv. pgvector) of een gespecialiseerde vectoropslag
 - ADR-004: het embeddingmodel (Claude levert geen embeddings; let op de kwaliteit voor Nederlands)
@@ -49,7 +53,28 @@ Neem geen van deze besluiten stilzwijgend in code. Leg ze vast als ADR met `06 T
 - Gebruik de Linear MCP (`linear-server`) en standaard team **YAS** voor issues, sprints en backlog-items van dit project.
 
 ## Werkwijze
-- Scrum (sprints van 2 weken) met Kanban: Te doen → In uitvoering → Review/test → Gereed. WIP: max 1 in uitvoering en 1 in review/test.
+- Scrum: sprints van 2 weken (Linear-cycles, start op maandag).
+- Kanban: de **standaard Linear-workflow**: **Backlog → Todo → In Progress → In Review → Done** (plus Canceled/Duplicate).
+  - Start je aan een taak → **In Progress**. Pull request open → **In Review**. Gemerged naar main → **Done**.
+  - Review of test **niet goed** → terug naar **In Progress**, met een opmerking over wat er moet veranderen.
+- WIP: max 1 in In Progress en 1 in In Review.
+
+## Werkwijze per taak: TDD (verplicht)
+Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implementation Plan.md`. Daar staan ook de takenvolgorde en de Definition of Done.
+1. **Eén taak tegelijk.** Begin pas aan de volgende taak als Yasin "volgende" of "next" zegt.
+2. **Start:** zet de taak in Linear op In Progress en maak een branch met de Linear-branchnaam vanaf `main`.
+3. **Rood:** schrijf eerst tests vanuit de acceptatiecriteria en draai ze. Elke nieuwe test moet **falen**, omdat het gedrag nog ontbreekt. Slaagt een test al vóór de code? Dan is de test fout: maak hem scherper. Commit als `test(YAS-nn): … (red)`.
+4. **Groen:** schrijf zo weinig mogelijk code tot alle tests en ruff slagen.
+5. **Refactor:** ruim op; de tests blijven groen.
+6. **Vault bijwerken:** de code map, commando's, besluiten en de status in het Implementation Plan. Commit als `feat(YAS-nn): … (green)`.
+7. **Onafhankelijke review:** zet de taak in Linear op In Review. Een **nieuwe agent** reviewt tegen de acceptatiecriteria en draait de tests zelf opnieuw. Vraagt de review om wijzigingen, dan gaat de taak terug naar In Progress met een opmerking en terug naar stap 4.
+8. **Pas na APPROVE:** merge naar `main`, push, en zet de taak in Linear op Done met een slotopmerking.
+9. **Meld het aan Yasin en wacht.**
+
+Commando's (vanuit deze map):
+- `uv run ruff check .`
+- `uv run pytest -m "not integration"`
+- `docker compose --profile test run --rm test`
 - Requirements volgens MoSCoW. Tests gekoppeld aan requirements (ISTQB).
 - Experimenten: verander per experiment **één factor**, leg de criteria en wegingen vooraf vast, en noteer de Claude-versie. Resultaten gaan naar een vergelijkingsmatrix.
 - De evaluatieset blijft **gescheiden** van de ontwikkelvragen: tune nooit op de evaluatievragen.

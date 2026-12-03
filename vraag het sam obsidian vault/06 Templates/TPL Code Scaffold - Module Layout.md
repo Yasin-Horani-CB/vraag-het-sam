@@ -57,6 +57,7 @@ vraaghetsam/
   adapters/       embedding/, store/
   observability/  answer_log.py
 tests/            unit/, integration/ (testcontainers), eval/ (question-set runner)
+Dockerfile, docker-compose.yml, .env.example, .dockerignore   → [[TPL Docker Setup]]
 ```
 
 ## Config keys (both)

@@ -1,6 +1,11 @@
 # Source material with personal data: never commit
 info/
 
+# Secrets: never commit real environment files
+.env
+**/.env
+!**/.env.example
+
 # Obsidian per-user state
 **/.obsidian/workspace*.json
 **/.obsidian/cache

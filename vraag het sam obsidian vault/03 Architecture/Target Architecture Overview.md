@@ -56,4 +56,4 @@ There are two independent pipelines that share Storage:
 5. **Modular first, split later:** start as a modular application. A split into services must prove its value at the expected size (AP §4 states this trade-off) → [[ADR-002 Application Architecture]]
 
 ## Related
-[[Growth and Extensibility]] · [[Decision Log]] · [[TPL Component Spec]] · [[TPL Code Scaffold - Module Layout]]
+[[Project Diagrams]] · [[Deployment and Docker Setup]] · [[Growth and Extensibility]] · [[Decision Log]] · [[TPL Component Spec]] · [[TPL Code Scaffold - Module Layout]]

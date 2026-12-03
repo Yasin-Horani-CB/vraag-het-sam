@@ -14,8 +14,11 @@ AI agents: read [[Agent Navigation Guide]] first (conventions, how to route a qu
 | Area | Entry note | Answers questions like… |
 |---|---|---|
 | Project | [[Project Overview]] | What is being built, why, by when? |
+| Building it | [[Implementation Plan]] | How is each task built (TDD, review, push)? Which task is next? |
 | Domain | [[Vraag het Sam]] · [[Glossary]] | Who is Mens & Werk? What is RAG? What HR content is in scope? |
 | Architecture | [[Target Architecture Overview]] | Which layers exist, what does each do, how do they connect? |
+| Running it | [[Deployment and Docker Setup]] | How do I start the backend and database with Docker? Which settings exist? |
+| Diagrams | [[Project Diagrams]] | System context, components, flows, Kanban workflow, timeline — all in one place |
 | Flows | [[Flow - Query]] · [[Flow - Document Lifecycle]] | What happens when a user asks a question or a document is replaced? |
 | Decisions | [[Decision Log]] | Java or Python? Monolith or services? Which database? |
 | Evaluation | [[Evaluation Strategy]] | How is answer quality measured? What counts as acceptance? |
@@ -27,6 +30,7 @@ AI agents: read [[Agent Navigation Guide]] first (conventions, how to route a qu
 - Product: backend MVP of **Vraag het Sam**, an internal chatbot for employees, accessed through intranet *Sam* → [[Vraag het Sam]]
 - First customer and content owner: **Mens & Werk** (HR) → [[Mens en Werk]]
 - LLM: **Claude**, fixed as a constraint (the exact model/tier and access route are still open) → [[ADR-000 Claude as Generation Model]]
-- Open: language ([[ADR-001 Programming Language]]), architecture ([[ADR-002 Application Architecture]]), storage ([[ADR-003 Storage and Vector Search]]), embeddings ([[ADR-004 Embedding Model]])
+- Decided: **Python + FastAPI** ([[ADR-001 Programming Language]]), **Docker** ([[ADR-005 Containerisation with Docker]]), **PDF** sources
+- Open: architecture ([[ADR-002 Application Architecture]]), storage ([[ADR-003 Storage and Vector Search]]), embeddings ([[ADR-004 Embedding Model]])
 - Deadlines: start 2027-02-08 · direction fixed by 2027-04-09 · MVP + dossier 2027-06-11 · hand-in 2027-06-14 13:00 → [[Phasing and Timeline]]
 - Acceptance: ≥50 questions, ≥90 % of 40 answerable correct, 10 unanswerable → "insufficient information" → [[Goals and Acceptance Criteria]]
