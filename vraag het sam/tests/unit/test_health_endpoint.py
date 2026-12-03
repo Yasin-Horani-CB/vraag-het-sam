@@ -56,7 +56,8 @@ def test_health_does_not_leak_error_details_when_the_check_crashes() -> None:
     assert "s3cret" not in response.text
 
 
-def test_app_starts_without_a_database(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_creating_the_app_needs_no_database_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Building the app (not starting it) must not read settings, so unit tests can use fakes."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
 
     response = TestClient(create_app()).get("/openapi.json")

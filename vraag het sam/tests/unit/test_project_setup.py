@@ -2,6 +2,7 @@
 
 These tests read the project files. They guard the rules from ADR-005 and the Implementation Plan:
 pinned images, a non-root container, no secrets in git or in the image, CI on every pull request.
+They parse the files instead of searching for text, so a commented-out line does not count.
 """
 
 import re
@@ -12,10 +13,33 @@ import yaml
 
 PROJECT = Path(__file__).resolve().parents[2]  # the code folder "vraag het sam"
 REPO = PROJECT.parent
+EXACT_VERSION = re.compile(r":[^:\s]*\d+\.\d+\.\d+")  # e.g. :3.12.16-slim, :0.13.12, :0.8.7-pg17
+INTEGRATION_TESTS = "docker compose --profile test run --rm --build test"
 
 
 def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
+
+
+def dockerfile_stages() -> dict[str, dict]:
+    """Stage name → {"image": the FROM reference, "instructions": [non-comment lines]}."""
+    stages: dict[str, dict] = {}
+    current: dict | None = None
+    for raw in read(PROJECT / "Dockerfile").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        start = re.match(r"^FROM\s+(\S+)(?:\s+AS\s+(\S+))?", line, flags=re.IGNORECASE)
+        if start:
+            current = {"image": start.group(1), "instructions": []}
+            stages[start.group(2) or f"stage-{len(stages)}"] = current
+        if current is not None:
+            current["instructions"].append(line)
+    return stages
+
+
+def users(stage: dict) -> list[str]:
+    return [line.split()[1] for line in stage["instructions"] if line.upper().startswith("USER ")]
 
 
 def compose() -> dict:
@@ -32,41 +56,65 @@ def env_example() -> dict[str, str]:
     return values
 
 
+def ci_commands() -> list[str]:
+    """Every shell command the CI workflow really runs (comments removed)."""
+    workflow = yaml.safe_load(read(REPO / ".github" / "workflows" / "ci.yml"))
+    commands = []
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            for line in step.get("run", "").splitlines():
+                command = line.split("#", 1)[0].strip()
+                if command:
+                    commands.append(command)
+    return commands
+
+
 # --- Dockerfile ---------------------------------------------------------------------------------
 
 
-def test_every_base_image_is_pinned() -> None:
-    dockerfile = read(PROJECT / "Dockerfile")
-    stage_names = set(re.findall(r"^FROM\s+\S+\s+AS\s+(\S+)", dockerfile, flags=re.MULTILINE))
-    references = re.findall(r"^FROM\s+(\S+)", dockerfile, flags=re.MULTILINE)
-    images = [reference for reference in references if reference not in stage_names]
+def test_every_base_image_is_pinned_to_an_exact_version() -> None:
+    stages = dockerfile_stages()
+    images = [stage["image"] for stage in stages.values() if stage["image"] not in stages]
 
     assert images, "the Dockerfile needs at least one FROM line with a real image"
     for image in images:
-        assert ":" in image and not image.endswith(":latest"), f"pin a version for {image}"
+        assert EXACT_VERSION.search(image), f"pin an exact version (x.y.z) for {image}"
 
 
-def test_api_image_uses_python_312_and_runs_as_non_root_with_a_healthcheck() -> None:
-    dockerfile = read(PROJECT / "Dockerfile")
+def test_runtime_is_the_default_stage_and_runs_as_non_root_with_a_healthcheck() -> None:
+    stages = dockerfile_stages()
 
-    assert re.search(r"^FROM python:3\.12[\w.]*-slim", dockerfile, flags=re.MULTILINE)
-    users = re.findall(r"^USER\s+(\S+)", dockerfile, flags=re.MULTILINE)
-    assert users and users[-1] not in {"root", "0"}, "the final image must not run as root"
-    assert "HEALTHCHECK" in dockerfile
-    assert "/health" in dockerfile
+    assert list(stages)[-1] == "runtime", "the last stage is what `docker build` produces"
+    runtime = stages["runtime"]
+    assert users(runtime), "the runtime stage must switch to a non-root USER itself"
+    assert users(runtime)[-1] not in {"root", "0"}
+    healthchecks = [line for line in runtime["instructions"] if line.startswith("HEALTHCHECK")]
+    assert healthchecks and "/health" in " ".join(runtime["instructions"])
+
+
+def test_api_image_uses_python_312_slim() -> None:
+    images = [stage["image"] for stage in dockerfile_stages().values()]
+
+    assert any(re.fullmatch(r"python:3\.12\.\d+-slim", image) for image in images)
 
 
 # --- docker-compose.yml -------------------------------------------------------------------------
 
 
-def test_compose_has_an_api_and_a_pinned_pgvector_database() -> None:
+def test_compose_has_an_api_and_an_exactly_pinned_pgvector_database() -> None:
     services = compose()["services"]
 
     assert {"api", "db"} <= services.keys()
     db_image = services["db"]["image"]
     assert db_image.startswith("pgvector/pgvector:")
-    assert not db_image.endswith(":latest")
+    assert EXACT_VERSION.search(db_image), f"pin an exact version for {db_image}"
     assert "healthcheck" in services["db"]
+
+
+def test_compose_publishes_ports_on_localhost_only() -> None:
+    for name, service in compose()["services"].items():
+        for port in service.get("ports", []):
+            assert str(port).startswith("127.0.0.1:"), f"{name} publishes {port} to the network"
 
 
 def test_api_starts_only_after_the_database_is_healthy() -> None:
@@ -82,11 +130,13 @@ def test_compose_takes_the_database_password_from_env_only() -> None:
     assert "${POSTGRES_PASSWORD" in services["api"]["environment"]["DATABASE_URL"]
 
 
-def test_compose_has_a_test_service_for_the_integration_tests() -> None:
+def test_compose_test_service_requires_its_integration_tests() -> None:
     test = compose()["services"]["test"]
 
     assert "test" in test["profiles"], "the test service must only start on request"
     assert test["depends_on"]["db"]["condition"] == "service_healthy"
+    assert test["depends_on"]["api"]["condition"] == "service_healthy"
+    assert str(test["environment"]["REQUIRE_INTEGRATION"]) == "1", "skipping must fail the run"
 
 
 # --- configuration and secrets ------------------------------------------------------------------
@@ -113,21 +163,26 @@ def test_env_file_is_kept_out_of_git_and_out_of_the_image() -> None:
 # --- CI and README ------------------------------------------------------------------------------
 
 
-def test_ci_runs_lint_and_tests_on_every_pull_request() -> None:
-    workflow_text = read(REPO / ".github" / "workflows" / "ci.yml")
-    workflow = yaml.safe_load(workflow_text)
+def test_ci_runs_lint_and_all_tests_on_every_pull_request() -> None:
+    workflow = yaml.safe_load(read(REPO / ".github" / "workflows" / "ci.yml"))
     triggers = workflow.get("on", workflow.get(True))  # YAML 1.1 reads the key `on` as True
+    commands = ci_commands()
 
     assert "pull_request" in triggers
-    assert "ruff check" in workflow_text
-    assert "ruff format --check" in workflow_text
-    assert "pytest" in workflow_text
-    assert "docker compose --profile test run --rm test" in workflow_text
+    for expected in [
+        "uv sync --locked",
+        "uv run ruff check",
+        "uv run ruff format --check",
+        "uv run pytest",
+        "docker compose up -d --build --wait",
+        INTEGRATION_TESTS,
+    ]:
+        assert any(command.startswith(expected) for command in commands), f"CI must run {expected}"
 
 
 def test_readme_explains_how_to_start_and_how_to_test() -> None:
     readme = read(PROJECT / "README.md")
 
-    assert "docker compose up" in readme
+    assert "docker compose up -d --build --wait" in readme
     assert "uv run pytest" in readme
-    assert "docker compose --profile test run --rm test" in readme
+    assert INTEGRATION_TESTS in readme
