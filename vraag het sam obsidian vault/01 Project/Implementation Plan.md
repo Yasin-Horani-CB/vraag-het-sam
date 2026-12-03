@@ -123,13 +123,23 @@ Run the commands from the code folder `vraag het sam/`.
 |---|---|---|---|
 | Lint | ruff check and format | local, CI | `uv run ruff check .` · `uv run ruff format --check .` |
 | Unit | one module at a time; ports replaced by fakes; no network, no database | local, CI | `uv run pytest -m "not integration"` |
-
-⚠️ **On the Consumentenbond laptop** a local Python environment does not run: Microsoft Defender Exploit Guard (an IT rule) blocks the new `python.exe` in a venv. We do not work around the rule. Lint and unit tests run in a Linux container instead ([[Deployment and Docker Setup#Lint and unit tests without a local Python]]). CI uses the normal `uv` commands. The table below stays valid.
-| Integration | real PostgreSQL + pgvector in real containers | Docker Compose, CI | `docker compose --profile test run --rm test` |
+| Integration | real PostgreSQL + pgvector in real containers | Docker Compose, CI | `docker compose --profile test run --rm --build test` |
 | Smoke | the stack starts and `/health` answers | Docker Compose, CI | `docker compose up -d --build --wait`, then open http://localhost:8000/health |
 | Evaluation | the 50 questions, kept apart from development ([[Evaluation Strategy]]) | later (Phase 5) | — |
 
+- `--build` rebuilds the test image, so the integration tests are always the current ones.
+- The `test` service sets `REQUIRE_INTEGRATION=1`. Without a database, the run **fails** instead of skipping, so a green run always means that the integration tests really ran.
+- ⚠️ **On the Consumentenbond laptop** a local Python environment does not run. Microsoft Defender Exploit Guard, an IT rule, blocks the new `python.exe` in a venv. We do not work around the rule. Run lint and unit tests in a Linux container instead ([[Deployment and Docker Setup#Lint and unit tests without a local Python]]). CI uses the normal `uv` commands from the table.
+
 Never use the evaluation set to make a test pass ([[Way of Working#Research discipline ✅]]).
+
+### Tests for behaviour that already exists: prove them with a mutation
+Sometimes a review finds that existing, correct behaviour has no real test. A new test for it passes at once, so it cannot be red first. In that case, prove the test instead:
+1. Break the code on purpose, in a throwaway copy (a **mutation**). For example, remove `USER appuser` or publish a port on all interfaces.
+2. Check that the test now **fails**.
+3. Record the mutations and their results in the commit message or the progress log.
+
+A test that survives a mutation is too weak. Sharpen it.
 
 ## Git and naming
 - **Branch:** the Linear branch name (`yhorani/yas-nn-…`). Linear links the branch to the issue.
@@ -172,4 +182,5 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 | Date | Task | Result | Commits |
 |---|---|---|---|
 | 2026-12-03 | YAS-36 (part) | uv 0.13.12 and Python 3.12.16 installed with uv | — |
-| 2026-12-03 | YAS-37 | Red: 22 tests written first and all failed (missing modules, files and behaviour). Green: 25 unit tests and 4 integration tests pass; `ruff` is clean; `docker compose up -d --build --wait` works; `/health` is `ok`, and `503` with the database stopped. A local venv is blocked by a Defender rule, so lint and tests ran in a container. | `d7618aa` (red) |
+| 2026-12-03 | YAS-37 | **Red:** all 25 unit tests failed before the code existed. 18 failed and 7 could not be imported. The commit message says "22", which is a counting error. **Green:** 25 unit tests and 4 integration tests pass and `ruff` is clean. The stack starts with `docker compose up -d --build --wait`; `/health` is `ok`, or `503` with the database stopped. A Defender rule blocks a local venv, so lint and tests ran in a container. | `d7618aa` (red) · `ac72574` (green) |
+| 2026-12-03 | YAS-37, review 1 | **APPROVE** with 5 SHOULD FIX points, all fixed in this task. **Red:** 7 new tests failed. **Green:** 32 unit tests and 4 integration tests pass. The app refuses to start without a valid `DATABASE_URL`; the engine is released at shutdown. Required integration tests fail instead of skipping (`REQUIRE_INTEGRATION=1`). The test image is rebuilt (`--build`). Stricter setup tests caught 7 of 7 mutations (review 1 found 5 that survived). | `aab16ae` (red) · see the git log (green) |

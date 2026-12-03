@@ -75,7 +75,9 @@ Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implemen
 Commando's (vanuit deze map):
 - `uv run ruff check .`
 - `uv run pytest -m "not integration"`
-- `docker compose --profile test run --rm test`
+- `docker compose --profile test run --rm --build test` (integratietests; zonder database faalt de run, hij slaat niets stil over)
+
+Een test voor gedrag dat al bestaat kan niet eerst rood zijn. Bewijs zo'n test dan met een **mutatie**: breek de code expres in een kopie en controleer dat de test faalt (zie het Implementation Plan).
 - Requirements volgens MoSCoW. Tests gekoppeld aan requirements (ISTQB).
 - Experimenten: verander per experiment **één factor**, leg de criteria en wegingen vooraf vast, en noteer de Claude-versie. Resultaten gaan naar een vergelijkingsmatrix.
 - De evaluatieset blijft **gescheiden** van de ontwikkelvragen: tune nooit op de evaluatievragen.

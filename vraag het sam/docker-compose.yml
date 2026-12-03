@@ -1,7 +1,7 @@
 # Vraag het Sam: local and test environment.
 #   cp .env.example .env              (then set POSTGRES_PASSWORD)
 #   docker compose up -d --build --wait
-#   docker compose --profile test run --rm test
+#   docker compose --profile test run --rm --build test
 name: vraaghetsam
 
 x-database-url: &database-url postgresql+psycopg://vraaghetsam:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/vraaghetsam
@@ -51,6 +51,8 @@ services:
     environment:
       DATABASE_URL: *database-url
       API_BASE_URL: http://api:8000
+      # The integration tests must run here: without a database the run fails instead of skipping
+      REQUIRE_INTEGRATION: "1"
     depends_on:
       db:
         condition: service_healthy

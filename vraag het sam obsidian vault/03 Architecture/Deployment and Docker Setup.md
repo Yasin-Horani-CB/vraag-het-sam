@@ -34,7 +34,7 @@ These map to the config keys in [[TPL Code Scaffold - Module Layout#Config keys 
 | Start everything and wait until healthy | `docker compose up -d --build --wait` |
 | Check | open http://localhost:8000/health → `{"status":"ok","database":"ok"}` |
 | Follow the API logs | `docker compose logs -f api` |
-| Integration tests (real database and API) | `docker compose --profile test run --rm test` |
+| Integration tests (real database and API; `--build` keeps the test image current) | `docker compose --profile test run --rm --build test` |
 | Lint and unit tests | `uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Stop (data is kept) | `docker compose down` |
 | Reset the database (⚠️ deletes all data) | `docker compose down -v` |

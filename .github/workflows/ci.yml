@@ -46,7 +46,7 @@ jobs:
       - name: Smoke test GET /health
         run: curl --fail --silent --show-error http://localhost:8000/health
       - name: Integration tests
-        run: docker compose --profile test run --rm test
+        run: docker compose --profile test run --rm --build test
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

@@ -16,6 +16,10 @@ cp .env.example .env                 # then set your own POSTGRES_PASSWORD in .e
 docker compose up -d --build --wait  # starts the api and db containers, waits until both are healthy
 ```
 
+About `POSTGRES_PASSWORD`:
+- Use only letters, digits, `-` and `_`. Compose puts it unchanged into the database URL, so characters such as `@`, `/`, `:` or `%` break the connection (`/health` then answers 503).
+- The database takes the password only on its **first** start. To change it later, run `docker compose down -v` (this deletes all data) and start again.
+
 Check it: open http://localhost:8000/health. You should see `{"status":"ok","database":"ok"}`. The API docs are at http://localhost:8000/docs.
 
 | Goal | Command |
@@ -29,8 +33,10 @@ Check it: open http://localhost:8000/health. You should see `{"status":"ok","dat
 uv sync                                       # install the locked dependencies into .venv
 uv run ruff check . && uv run ruff format --check .   # lint
 uv run pytest                                 # unit tests (integration tests are skipped)
-docker compose --profile test run --rm test   # integration tests against the real database and API
+docker compose --profile test run --rm --build test   # integration tests against the real database and API
 ```
+
+`--build` rebuilds the test image, so it always runs the current tests. The test service sets `REQUIRE_INTEGRATION=1`: if the integration tests cannot reach a database, the run fails instead of skipping them.
 
 **No local Python?** On a managed Windows laptop, Defender may block the new `python.exe` of a virtual environment (an IT rule: do not work around it). Run lint and unit tests in a container instead, from the repository root (PowerShell):
 
