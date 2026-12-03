@@ -12,7 +12,7 @@ Up: [[Project Overview]] · Process: [[Way of Working]] · Backlog: Linear proje
 Claude and Yasin follow this plan to build the backend **one Linear task at a time**, using **test-driven development (TDD)**. It covers what happens in each task, when a task is done, and the order of the tasks.
 
 ## Ground rules ✅ (decided 2026-12-03)
-1. **One task at a time, no idle waiting.** At most one task is In Progress and one is In Review (WIP limit). While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. Claude pushes N+1 only after N is merged ([[Way of Working#Pace and status]]).
+1. **One task at a time, no idle waiting.** At most one task is In Progress and one is In Review (WIP limit). While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. Claude pushes N+1 only after N is merged. If N goes back to In Progress for its fix round, N+1 pauses: set it back to Todo in Linear (its local branch stays) and finish N first ([[Way of Working#Pace and status]]).
 2. **Test first (TDD), matched to the kind of task.** Every behaviour starts as a test that **fails** (red). A failing test is the right start: it shows the behaviour does not exist yet. A new test that **passes before the code exists is a wrong test** because it tests nothing new. Sharpen it until it fails for the right reason, then write the code. How much testing each kind of task needs: [[#TDD by kind of task]].
 3. **Independent review.** When all tests pass, a **fresh agent** reviews the change. It did not write the code. It judges the change against the task's acceptance criteria in Linear, runs everything again itself, and sorts each finding itself (step 6).
 4. **Merge only when nothing blocks.** Claude pushes the task branch and opens a pull request. Claude merges that pull request into `main` only when no MUST FIX or SHOULD FIX is open and CI is green. `main` itself is protected: nobody pushes to it directly.
@@ -49,7 +49,7 @@ flowchart TD
 - **Keep it small.** If the change will likely exceed about 300 lines of diff (the lock file not counted), split the task in Linear first.
 
 ### 2. Red
-- Turn each acceptance criterion into at least one test. Start with unit tests. Write an integration test when the behaviour crosses a container boundary (database, embedding service, Claude).
+- How much to test depends on the kind of task ([[#TDD by kind of task]]). For core logic, turn each acceptance criterion into at least one test and start with unit tests. Write an integration test when the behaviour crosses a container boundary (database, embedding service, Claude).
 - Run the tests. **Each new test must fail because the behaviour is missing** (an `ImportError`, a 404, a wrong value). A failure from a typo or a broken setup does not count.
 - If a test passes now, it is wrong or a duplicate. Fix it before you write any code.
 - Commit the failing tests as `test(YAS-nn): <what> (red)`. This commit is the TDD evidence for the dossier.
@@ -122,8 +122,8 @@ Review rules decided by Yasin on 2026-12-03.
 - Any open decision the task needs is either taken, or recorded as a provisional choice (🟡) that the task mentions.
 
 ## Definition of Done
-- [ ] Every acceptance criterion is met and covered by at least one test
-- [ ] The red commit comes before the green commit in the history
+- [ ] Every acceptance criterion is met, with the evidence its kind of task needs ([[#TDD by kind of task]]): a test, or for an experiment the experiment log
+- [ ] Where the task needs TDD, the red commit comes before the green commit in the history
 - [ ] `ruff check`, `ruff format --check`, the unit tests and the integration tests all pass
 - [ ] No secrets, `.env` files or HR documents in git or in the image
 - [ ] Vault updated: code map, commands, decisions, task status

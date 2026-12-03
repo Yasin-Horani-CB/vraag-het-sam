@@ -33,7 +33,7 @@ Up: [[Project Overview]] · Source: AP §4
 
 ## Pace and status
 ✅ Decided by Yasin on 2026-12-03.
-- **No idle waiting.** While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. The WIP limit still holds: at most 1 task In Progress and 1 In Review. Claude pushes N+1 only after N is merged.
+- **No idle waiting.** While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. The WIP limit still holds: at most 1 task In Progress and 1 In Review. Claude pushes N+1 only after N is merged. If N goes back to In Progress for its fix round, N+1 pauses: it goes back to Todo (its local branch stays) until N is In Review again.
 - **One place for the status.** At every step, Claude updates **Resume here** in the task note and the active task in the [[Tasks Index]]. At each milestone, Claude sends Yasin one short line in Dutch: pushed, CI green or red, the review verdict, merged.
 - **Timebox.** If a task takes longer than one work session, or a real bug is left after the re-review, Claude stops. Claude tells Yasin in three sentences what is going on, and asks what Yasin wants.
 - **Small tasks.** A pull request stays small: as a guide, under about 300 lines of diff, the lock file not counted. A bigger task is split in Linear first.

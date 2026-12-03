@@ -65,7 +65,7 @@ Neem geen van deze besluiten stilzwijgend in code. Leg ze vast als ADR met `06 T
 
 ## Werkwijze per taak: TDD (verplicht)
 Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implementation Plan.md`. Daar staan ook de takenvolgorde en de Definition of Done.
-1. **Max 1 taak In Progress en 1 In Review.** Loopt de CI of de review van taak N, begin dan taak N+1 lokaal: de branch, de taaknote en de rode tests. Push N+1 pas als N gemerged is.
+1. **Max 1 taak In Progress en 1 In Review.** Loopt de CI of de review van taak N, begin dan taak N+1 lokaal: de branch, de taaknote en de rode tests. Push N+1 pas als N gemerged is. Gaat N terug naar In Progress voor een fixronde, dan pauzeert N+1: zet hem terug op Todo (de lokale branch blijft) en maak eerst N af.
 2. **Start:** zet de taak in Linear op In Progress en maak een branch met de Linear-branchnaam vanaf `main`. Wordt de diff waarschijnlijk groter dan ~300 regels (zonder lockfile)? Splits de taak dan eerst in Linear.
 3. **Rood:** schrijf eerst tests vanuit de acceptatiecriteria en draai ze. Elke nieuwe test moet **falen**, omdat het gedrag nog ontbreekt. Slaagt een test al vóór de code? Dan is de test fout: maak hem scherper. Commit als `test(YAS-nn): … (red)`. Hoeveel je test, hangt af van het soort taak (kernlogica, adapter, infra/CI, experiment, antwoordkwaliteit). Zie *TDD by kind of task* in het Implementation Plan.
 4. **Groen:** schrijf zo weinig mogelijk code tot alle tests en ruff slagen.

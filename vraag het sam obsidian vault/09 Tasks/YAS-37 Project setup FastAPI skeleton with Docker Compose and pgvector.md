@@ -91,7 +91,7 @@ Mutations: 9 of 9 killed. The table is in [[Implementation Plan#Mutation evidenc
 - `docker/db/init/`
 - `.github/workflows/ci.yml`
 
-Code maps: [[Layer - Backend API#Code map ✅ (built in YAS-37)|Layer - Backend API, Code map]] · [[Layer - Storage#Code map ✅ (built in YAS-37)|Layer - Storage, Code map]]
+Code maps: [[Layer - Backend API]] and [[Layer - Storage]], section *Code map*
 
 ## Lessons and gotchas
 - **Defender blocks the venv:** run Python tooling in the container (see the README).
