@@ -1,0 +1,17 @@
+# Source material with personal data: never commit
+info/
+
+# Obsidian per-user state
+**/.obsidian/workspace*.json
+**/.obsidian/cache
+**/.trash/
+
+# Default Obsidian starter notes (not part of the knowledge base)
+vraag het sam obsidian vault/Welcome.md
+vraag het sam obsidian vault/create a link.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

@@ -1,0 +1,32 @@
+---
+type: moc
+tags: [moc, entrypoint]
+updated: 2026-12-03
+---
+# Home — Vraag het Sam knowledge vault
+
+> **Start here.** This vault holds the knowledge for the **Vraag het Sam HR RAG backend** (a Consumentenbond graduation project, Feb–Jul 2027).
+> **Status (2026-12-03): no code exists yet.** Everything under architecture describes the *planned* system as derived from [[Source Documents|the source documents]]. Each note says whether it is ✅ decided, 🟡 proposed or ❓ open.
+
+AI agents: read [[Agent Navigation Guide]] first (conventions, how to route a question).
+
+## Map of content
+| Area | Entry note | Answers questions like… |
+|---|---|---|
+| Project | [[Project Overview]] | What is being built, why, by when? |
+| Domain | [[Vraag het Sam]] · [[Glossary]] | Who is Mens & Werk? What is RAG? What HR content is in scope? |
+| Architecture | [[Target Architecture Overview]] | Which layers exist, what does each do, how do they connect? |
+| Flows | [[Flow - Query]] · [[Flow - Document Lifecycle]] | What happens when a user asks a question or a document is replaced? |
+| Decisions | [[Decision Log]] | Java or Python? Monolith or services? Which database? |
+| Evaluation | [[Evaluation Strategy]] | How is answer quality measured? What counts as acceptance? |
+| Templates | [[Templates Index]] | Scaffolding for ADRs, experiments, components, endpoints, code layout |
+| Education | [[Graduation Context]] · [[Professional Tasks Mapping]] | Which HBO-ICT professional tasks are covered, and by which product? |
+| Findings | [[First Run Summary]] · [[Risk Register]] · [[Open Questions and Gaps]] | Highest risks, recommended skills/agents, unknowns |
+
+## Fast facts
+- Product: backend MVP of **Vraag het Sam**, an internal chatbot for employees, accessed through intranet *Sam* → [[Vraag het Sam]]
+- First customer and content owner: **Mens & Werk** (HR) → [[Mens en Werk]]
+- LLM: **Claude**, fixed as a constraint (the exact model/tier and access route are still open) → [[ADR-000 Claude as Generation Model]]
+- Open: language ([[ADR-001 Programming Language]]), architecture ([[ADR-002 Application Architecture]]), storage ([[ADR-003 Storage and Vector Search]]), embeddings ([[ADR-004 Embedding Model]])
+- Deadlines: start 2027-02-08 · direction fixed by 2027-04-09 · MVP + dossier 2027-06-11 · hand-in 2027-06-14 13:00 → [[Phasing and Timeline]]
+- Acceptance: ≥50 questions, ≥90 % of 40 answerable correct, 10 unanswerable → "insufficient information" → [[Goals and Acceptance Criteria]]
