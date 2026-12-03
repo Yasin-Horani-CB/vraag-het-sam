@@ -8,6 +8,9 @@
 - **Status (dec 2026):** alleen het projectskelet bestaat (YAS-37: FastAPI `/health`, Docker Compose, tests, CI; YAS-70: pakketaudit en beschermde `main`). Er is nog geen RAG-logica. Officiële start op 8 feb 2027. De code staat in deze map (`src/vraaghetsam/`, `tests/`); zie `README.md`.
 - **Let op, laptop van de Consumentenbond:** Defender Exploit Guard blokkeert de `python.exe` van een lokale venv (regel van IT, niet omzeilen). Draai lint en unittests in een container; het commando staat in `README.md` en in `Deployment and Docker Setup.md`.
 
+## Nieuwe sessie
+Lees eerst `../vraag het sam obsidian vault/09 Tasks/Tasks Index.md`. Daar staat de **actieve taak**. Open de taaknote en lees **Resume here**: de stap, de volgende actie, de branch en de laatste commit. Werk dat blok bij na elke stap van de loop.
+
 ## Kennisbank (lees deze eerst)
 De volledige context staat in de Obsidian-vault: `../vraag het sam obsidian vault/`
 - Startpunt: `00 Start/Home.md`. Routering van vragen: `00 Start/Agent Navigation Guide.md`

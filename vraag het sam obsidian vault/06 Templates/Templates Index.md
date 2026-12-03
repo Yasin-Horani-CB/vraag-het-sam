@@ -25,3 +25,4 @@ Copy a template and fill in the `{{placeholders}}`. In Obsidian you can set this
 - [[TPL Docker Setup]]: `Dockerfile`, `docker-compose.yml` (API + pgvector, optional Chroma), `.env.example`, `.dockerignore`
 ## Process
 - [[TPL Sprint]] · [[TPL Meeting Notes]] · [[TPL Reflection]]
+- [[TPL Task Note]]: one note per Linear code task, with a **Resume here** block for new sessions ([[Tasks Index]])

@@ -45,6 +45,7 @@ flowchart TD
 - Check the [[#Definition of Ready]].
 - In Linear, set the status to **In Progress**.
 - In Git, run `git switch -c <Linear branch name>` from an up-to-date `main` (for example `yhorani/yas-37-project-setup-fastapi-skeleton-with-docker`).
+- Create the **task note** `09 Tasks/YAS-nn <task title>.md` from [[TPL Task Note]], and make it the active task in [[Tasks Index]]. From now on, update its **Resume here** block after every step of the loop, so a new session can continue mid-task.
 
 ### 2. Red
 - Turn each acceptance criterion into at least one test. Start with unit tests. Write an integration test when the behaviour crosses a container boundary (database, embedding service, Claude).
@@ -64,6 +65,7 @@ flowchart TD
 - Update any commands, settings and diagrams that changed ([[Deployment and Docker Setup]], [[Project Diagrams]]).
 - Record every new decision. A small one goes in the layer note; a large one becomes an ADR ([[TPL ADR]]).
 - Update the status in [[#Task order]] and add a row to the [[#Progress log]].
+- Update the task note: the log, the evidence for each acceptance criterion, the decisions and **Resume here**.
 - Commit as `feat(YAS-nn): <what> (green)` (or `fix`, `chore`, `docs`).
 
 ### 6. Pull request and independent review (In Review)
@@ -111,6 +113,7 @@ flowchart TD
 - [ ] `ruff check`, `ruff format --check`, the unit tests and the integration tests all pass
 - [ ] No secrets, `.env` files or HR documents in git or in the image
 - [ ] Vault updated: code map, commands, decisions, task status
+- [ ] Task note complete: evidence for each criterion, the reviews and the follow-ups; **Resume here** says done; [[Tasks Index]] updated
 - [ ] Independent review: **APPROVE**
 - [ ] The pull request is merged into `main`; CI is green on the PR and on `main`
 - [ ] Linear is set to **Done**, with a closing comment
@@ -242,6 +245,7 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 | YAS-64 – YAS-69 | School milestone, pilot, growth tests, final evaluation, dossier, handover | 3–6 | — |
 
 ## Progress log
+The full detail of each task (decisions, evidence, reviews, lessons) is in its task note: [[Tasks Index]].
 | Date | Task | Result | Commits |
 |---|---|---|---|
 | 2026-12-03 | YAS-36 (part) | uv 0.13.12 and Python 3.12.16 installed with uv | — |
