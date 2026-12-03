@@ -50,15 +50,16 @@ docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
 Unit tests replace the database with fakes and need nothing running. Integration tests need the stack: start it first with `docker compose up -d --build --wait`.
 
 ## Dependency audit
-Every package version is fixed in `uv.lock`. The audit checks all of them, runtime and dev tools, against the [OSV](https://osv.dev) database of known vulnerabilities:
+Every package version is fixed in `uv.lock`. The audit checks all of them, runtime and dev tools, against two databases of known vulnerabilities: PyPI (which also checks that the hashes in `uv.lock` are PyPI's real ones) and [OSV](https://osv.dev) (which adds the GitHub advisories):
 
 ```bash
 uv lock --check   # uv.lock still matches pyproject.toml
 uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt
+uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service pypi -r /tmp/requirements.txt
 uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt
 ```
 
-If it finds a vulnerability, upgrade the package (`uv lock --upgrade-package <name>`), run the tests, and open a pull request. On a laptop without a local Python, run the same three commands inside the `python:3.12.16` container shown above.
+If it finds a vulnerability, upgrade the package (`uv lock --upgrade-package <name>`), run the tests, and open a pull request. On a laptop without a local Python, run the same commands inside the `python:3.12.16` container shown above.
 
 ## CI and the protected `main` branch
 CI (`.github/workflows/ci.yml` in the repository root) has three jobs:

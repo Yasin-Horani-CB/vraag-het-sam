@@ -51,7 +51,9 @@ jobs:
         run: uv sync --locked
       - name: Export the exact locked versions, with hashes (runtime and dev tools)
         run: uv export --locked --all-groups --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-      - name: Audit every package against the OSV vulnerability database
+      - name: Audit every package against PyPI (also checks that the locked hashes are PyPI's)
+        run: uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service pypi -r "$RUNNER_TEMP/requirements.txt"
+      - name: Audit every package against the OSV vulnerability database (adds GitHub advisories)
         run: uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r "$RUNNER_TEMP/requirements.txt"
 
   integration-tests:

@@ -130,7 +130,7 @@ Run the commands from the code folder `vraag het sam/`.
 | Integration | real PostgreSQL + pgvector in real containers | Docker Compose, CI | `docker compose --profile test run --rm --build test` |
 | Smoke | the stack starts and `/health` answers | Docker Compose, CI | `docker compose up -d --build --wait`, then open http://localhost:8000/health |
 | Lock file | `uv.lock` still matches `pyproject.toml` | local, CI | `uv lock --check` |
-| Dependency audit | every locked package (runtime and dev) against the OSV database of known vulnerabilities | local, CI, weekly | `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` then `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt` |
+| Dependency audit | every locked package (runtime and dev) against two databases of known vulnerabilities: PyPI (also checks that the locked hashes are PyPI's) and OSV (adds the GitHub advisories) | local, CI, weekly | `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt`, then `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service pypi -r /tmp/requirements.txt` and the same with `--vulnerability-service osv` |
 | Evaluation | the 50 questions, kept apart from development ([[Evaluation Strategy]]) | later (Phase 5) | — |
 
 - `--build` rebuilds the test image, so the integration tests are always the current ones.
@@ -160,7 +160,7 @@ Otherwise a "killed" can come from the wrong file, and a "survived" from a mutat
 | Job (status check) | What it guards |
 |---|---|
 | **Lint and unit tests** | `uv lock --check`, ruff check and format, unit tests |
-| **Dependency audit** | `pip-audit` on every locked package; a known vulnerability fails it. The weekly run finds new vulnerabilities without a code change |
+| **Dependency audit** | `pip-audit` on every locked package, against PyPI and against OSV; a known vulnerability fails it. The weekly run finds new vulnerabilities without a code change |
 | **Docker Compose and integration tests** | builds the images, starts the stack, smoke-tests `/health`, runs the integration tests (these fail instead of skipping) |
 
 `main` is **protected** (since YAS-70):
@@ -218,7 +218,8 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 | 2026-12-03 | YAS-37, review 1 | **APPROVE** with 5 SHOULD FIX points, all fixed in this task. **Red:** 7 new tests failed. **Green:** 32 unit tests and 4 integration tests pass. The app refuses to start without a valid `DATABASE_URL`; the engine is released at shutdown. Required integration tests fail instead of skipping (`REQUIRE_INTEGRATION=1`). The test image is rebuilt (`--build`). Stricter setup tests caught 7 of 7 mutations (review 1 found 5 that survived); see [[#Mutation evidence for YAS-37]]. | `aab16ae` (red) · `fa401e1` (green) |
 | 2026-12-03 | YAS-37, review 2 | **APPROVE**, with 2 SHOULD FIX points that are now fixed. Review 2 also confirmed that the 5 points from review 1 are fixed, using a clean-machine run (`git archive`, `--no-cache`, `--pull`). **Red:** 1 new test failed (`.dockerignore` must cover subfolders). **Green:** `.dockerignore` uses `**/` patterns, so the host `__pycache__` is no longer in the image. The non-root check also catches `USER 0:0`. Old command hints, the password wording and the Testcontainers line are corrected. | `576de54` (red) · `5bcc676` (green) |
 | 2026-12-03 | YAS-37, review 3 (focused on the review-2 fixes) | **APPROVE**, with no blockers and no SHOULD FIX points. The reviewer re-ran all 9 mutations (all killed) and a throwaway test build: 17 unwanted paths reached the image before the fix and 0 after. **Merged** into `main` and pushed. The GitHub Actions run 47123297269 is **green** for both jobs. Linear YAS-37 is **Done**. | `6010399` (merge) |
-| 2026-12-03 | YAS-70 | **Red:** 5 new tests failed (lock check, audit job, weekly and on-demand triggers, `pip-audit` as a dev dependency, README). 1 regression guard passed from the start (no step may pass silently); it is proven by mutation instead. **Green:** 39 unit tests pass, `ruff` is clean, `uv lock --check` is OK and `pip-audit` finds no known vulnerabilities in the locked packages. 8 of 8 CI mutations killed; see [[#Mutation evidence for YAS-70]]. | `1d4ff68` (red) · green: see the PR |
+| 2026-12-03 | YAS-70 | **Red:** 5 new tests failed (lock check, audit job, weekly and on-demand triggers, `pip-audit` as a dev dependency, README). 1 regression guard passed from the start (no step may pass silently); it is proven by mutation instead. **Green:** 39 unit tests pass, `ruff` is clean, `uv lock --check` is OK and `pip-audit` finds no known vulnerabilities in the locked packages. 8 of 8 CI mutations killed; see [[#Mutation evidence for YAS-70]]. | `1d4ff68` (red) · `af4a261` (green) |
+| 2026-12-03 | YAS-70, self-check against the acceptance criteria | The criteria name **PyPI and OSV**; the audit asked only OSV. **Red:** 1 new test failed (`test_dependency_audit_asks_both_pypi_and_osv`). **Green:** the audit job runs `pip-audit` against PyPI (which also checks that the locked hashes are PyPI's) and against OSV. 40 unit tests pass and both audits find no known vulnerabilities. 11 of 11 CI mutations killed. PR [#1](https://github.com/Yasin-Horani-CB/vraag-het-sam/pull/1) is open. | `ceef010` (red) · green: see the PR |
 
 ### Mutation evidence for YAS-70
 Applied to `ci.yml` in a throwaway copy, inside a container, with a passing baseline first and a check that each mutation really changed the file (`mutate-ci.sh`, in the task's Linear comments).
@@ -233,6 +234,9 @@ Applied to `ci.yml` in a throwaway copy, inside a container, with a passing base
 | 6 | Export without `--all-groups` (dev tools not audited) | same test | killed |
 | 7 | `uv lock --check` replaced by `echo skipped` | `test_ci_checks_that_the_lock_file_matches_pyproject` | killed |
 | 8 | Weekly `schedule` removed | `test_dependency_audit_also_runs_weekly_and_on_demand` | killed |
+| 9 | PyPI audit step removed | `test_dependency_audit_asks_both_pypi_and_osv` | killed |
+| 10 | Both audits ask OSV | same test | killed |
+| 11 | Second audit (OSV) without `--strict` | `test_dependency_audit_checks_every_locked_package` | killed |
 
 This closes the first known gap of YAS-37 below (a CI step with `if: false`, or `pytest … || true`).
 

@@ -77,7 +77,7 @@ Commando's (vanuit deze map):
 - `uv run pytest -m "not integration"`
 - `docker compose --profile test run --rm --build test` (integratietests; zonder database faalt de run, hij slaat niets stil over)
 - `uv lock --check` (klopt `uv.lock` nog met `pyproject.toml`?)
-- Pakketaudit: `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` en daarna `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt`
+- Pakketaudit: `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` en daarna `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service pypi -r /tmp/requirements.txt`, en hetzelfde met `--vulnerability-service osv` (PyPI controleert ook de hashes, OSV voegt de GitHub-advisories toe)
 
 CI (`.github/workflows/ci.yml`) heeft drie verplichte checks: **Lint and unit tests**, **Dependency audit** en **Docker Compose and integration tests**. De audit draait ook elke maandag. Een CI-stap mag nooit stil slagen: geen `continue-on-error`, geen `if: false`, geen `|| true` (een test bewaakt dit).
 
