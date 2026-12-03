@@ -29,6 +29,10 @@ build/
 # Local data (uploaded documents never go into git)
 **/data/
 
+# Local HR PDFs for the prototype: never commit (this repository is public)
+pdfs/
+*.pdf
+
 # OS / editor
 .DS_Store
 Thumbs.db

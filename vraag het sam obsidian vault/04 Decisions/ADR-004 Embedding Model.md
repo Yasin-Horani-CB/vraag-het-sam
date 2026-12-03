@@ -22,4 +22,12 @@ Up: [[Decision Log]] · Layer: [[Layer - Embedding]]
 Changing the model later means a **full re-index** → [[Flow - Document Lifecycle#Re-index]]
 
 ## Decision
-❓ Pending
+❓ Pending (2027-04-09, after experiment E4, YAS-50)
+
+## Provisional use in the prototype 🟡
+On 2026-12-03 Yasin chose **bge-m3** as the provisional model for the prototype tasks YAS-38 and YAS-39. The reasons:
+- It is open source and free.
+- It runs locally in a Docker container, so the HR PDFs stay on the machine and no external service is needed.
+- It is multilingual and handles Dutch well.
+
+This is a working assumption, **not** the decision. E4 still compares it with Voyage AI. The model sits behind the `EmbeddingModel` port, so a change costs a re-index but no code changes in the core.
