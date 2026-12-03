@@ -12,16 +12,16 @@ Up: [[Project Overview]] · Process: [[Way of Working]] · Backlog: Linear proje
 Claude and Yasin follow this plan to build the backend **one Linear task at a time**, using **test-driven development (TDD)**. It covers what happens in each task, when a task is done, and the order of the tasks.
 
 ## Ground rules ✅ (decided 2026-12-03)
-1. **One task at a time.** Claude does not start the next task until the current one is finished, reviewed and merged, and Yasin says **"next" / "volgende"**.
-2. **Test first (TDD).** Every behaviour starts as a test that **fails** (red). A failing test is the right start: it shows the behaviour does not exist yet. A new test that **passes before the code exists is a wrong test** because it tests nothing new. Sharpen it until it fails for the right reason, then write the code.
-3. **Independent review.** When all tests pass, a **fresh agent** reviews the change. It did not write the code. It checks the task's acceptance criteria and runs the tests again itself.
-4. **Merge only after approval.** Claude pushes the task branch and opens a pull request. Claude merges that pull request into `main` only when the independent review approves and CI is green. `main` itself is protected: nobody pushes to it directly.
+1. **One task at a time, no idle waiting.** At most one task is In Progress and one is In Review (WIP limit). While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. Claude pushes N+1 only after N is merged ([[Way of Working#Pace and status]]).
+2. **Test first (TDD), matched to the kind of task.** Every behaviour starts as a test that **fails** (red). A failing test is the right start: it shows the behaviour does not exist yet. A new test that **passes before the code exists is a wrong test** because it tests nothing new. Sharpen it until it fails for the right reason, then write the code. How much testing each kind of task needs: [[#TDD by kind of task]].
+3. **Independent review.** When all tests pass, a **fresh agent** reviews the change. It did not write the code. It judges the change against the task's acceptance criteria in Linear, runs everything again itself, and sorts each finding itself (step 6).
+4. **Merge only when nothing blocks.** Claude pushes the task branch and opens a pull request. Claude merges that pull request into `main` only when no MUST FIX or SHOULD FIX is open and CI is green. `main` itself is protected: nobody pushes to it directly.
 5. **The vault stays current.** Each task updates the vault (code map, commands, decisions) before the review.
 
 ## The loop for each task
 ```mermaid
 flowchart TD
-  S["Yasin: 'next'"] --> P["1. Start the task<br/>Linear → In Progress<br/>one branch per task"]
+  S["Next task<br/>(starts locally while the previous one is in review)"] --> P["1. Start the task<br/>Linear → In Progress<br/>one branch per task"]
   P --> R["2. RED: write tests from the acceptance criteria"]
   R --> RF{"Do the new tests fail?"}
   RF -- "no, a test passes" --> FIX["The test is wrong: sharpen it"] --> R
@@ -33,10 +33,10 @@ flowchart TD
   RE --> V["5. Update the vault"]
   V --> GC["Commit: feat(YAS-nn) … (green)"]
   GC --> IR["6. Push the branch, open a pull request<br/>Linear → In Review<br/>a fresh agent reviews; CI runs on the PR"]
-  IR --> OK{"Approved and CI green?"}
-  OK -- "changes requested or CI red" --> CH["Linear → In Progress<br/>comment with the findings"] --> G
+  IR --> OK{"No MUST/SHOULD FIX open<br/>and CI green?"}
+  OK -- "MUST/SHOULD FIX or CI red" --> CH["Linear → In Progress<br/>one fix round, at most one re-review"] --> G
   OK -- yes --> M["7. Merge the pull request<br/>Linear → Done"]
-  M --> RP["8. Report to Yasin and wait"]
+  M --> RP["8. Report to Yasin"]
   RP --> S
 ```
 
@@ -46,6 +46,7 @@ flowchart TD
 - In Linear, set the status to **In Progress**.
 - In Git, run `git switch -c <Linear branch name>` from an up-to-date `main` (for example `yhorani/yas-37-project-setup-fastapi-skeleton-with-docker`).
 - Create the **task note** `09 Tasks/YAS-nn <task title>.md` from [[TPL Task Note]], and make it the active task in [[Tasks Index]]. From now on, update its **Resume here** block after every step of the loop, so a new session can continue mid-task.
+- **Keep it small.** If the change will likely exceed about 300 lines of diff (the lock file not counted), split the task in Linear first.
 
 ### 2. Red
 - Turn each acceptance criterion into at least one test. Start with unit tests. Write an integration test when the behaviour crosses a container boundary (database, embedding service, Claude).
@@ -69,38 +70,50 @@ flowchart TD
 - Commit as `feat(YAS-nn): <what> (green)` (or `fix`, `chore`, `docs`).
 
 ### 6. Pull request and independent review (In Review)
+Review rules decided by Yasin on 2026-12-03.
 - First run the [[#Before review]] checklist yourself. A reviewer's time goes to what Claude could not find, not to what Claude could have checked.
 - Push the branch and open a **pull request** to `main`. CI runs all its jobs on it ([[#CI pipeline and the protected main branch]]).
 - In Linear, set the status to **In Review** and add the PR link.
-- Claude starts a **fresh agent** and gives it only three things: the task's acceptance criteria, the branch, and the commands to run. It does **not** get Claude's own conclusions.
+- Claude starts a **fresh agent** and always gives it the same short **review kit**:
+  1. the acceptance criteria from Linear, word for word
+  2. the PR link
+  3. one command that runs everything: `scripts/check.sh` (from YAS-71 on; until then, the commands in the README)
+  4. what is out of scope
+  5. these review rules
+
+  The reviewer does **not** get Claude's own conclusions.
 - The reviewer:
-  1. runs lint, the unit tests and the integration tests itself
+  1. runs everything itself
   2. checks every acceptance criterion
-  3. checks that the red commit comes before the green commit
+  3. checks that the red commit comes before the green commit, where the task needs TDD ([[#TDD by kind of task]])
   4. goes through the [[#Review checklist]]
-  5. answers **APPROVE** or **CHANGES REQUESTED**, with findings
-- If it requests changes, set the task back to **In Progress** in Linear with a comment that lists the findings. Then do **one fix round per review**:
-  1. Fix **all** MUST FIX and SHOULD FIX points together: one red commit with all the new tests, then one green commit.
-  2. Fix cheap NITs in the same round. List the other NITs as follow-ups in the task note.
-  3. Run the [[#Before review]] checklist again.
-  4. One new fresh agent does **one focused re-review** of only those fixes.
+  5. answers **APPROVE** or **CHANGES REQUESTED**
+- **The reviewer sorts each finding itself.** Claude does not change that sorting.
+  - **MUST FIX** or **SHOULD FIX**: only a real bug or a missed acceptance criterion. A broken hard rule from `CLAUDE.md` counts as a real bug.
+  - **Follow-up**: everything else, such as wording, style, extra hardening or an idea. Follow-ups go in the task note and do not block the merge.
+- **If the review requests changes:** set the task back to **In Progress** in Linear, with a comment that lists the findings. Then do **one fix round**: fix all MUST FIX and SHOULD FIX points together, in one red commit and then one green commit. Run the [[#Before review]] checklist again, for the fixes.
+- **At most one re-review per task.** A fresh agent, with the same kit, checks only the fixes.
+- **After the re-review:** each point that is left becomes a new Linear task. If a real bug is left, **stop**. Tell Yasin in three sentences what is going on, and ask what to do.
 
 ### 7. Merge the pull request
-- Merge only when **both** are true: the review says APPROVE, and all CI checks on the PR are green.
+- Merge only when **both** are true:
+  - no MUST FIX or SHOULD FIX is open: the review approves, or after the one re-review only follow-ups and new tasks are left
+  - all CI checks on the PR are green
 - Merge the PR on GitHub with a merge commit. `main` is protected, so GitHub refuses the merge while a check is red or the branch is behind `main` (since YAS-70).
-- **Auto-merge** (decided by Yasin on 2026-12-03): as soon as the review says APPROVE, Claude turns on auto-merge for the PR. GitHub then merges it by itself when every required check is green, so nobody has to wait for CI. Auto-merge never replaces the review: it is turned on only after APPROVE.
+- **Auto-merge** (decided by Yasin on 2026-12-03): once no MUST FIX or SHOULD FIX is open, Claude turns on auto-merge for the PR. GitHub then merges it as soon as every required check is green, so nobody has to wait for CI. Auto-merge never replaces the review.
 - Update the local `main` (`git pull`).
 - In Linear, set the status to **Done** with a comment: what was built, the test results, the review verdict, the PR link and the commit ids.
 - Changes made only to documentation also go through a pull request.
 
-### 8. Report and wait
-- Claude reports to Yasin:
+### 8. Report and continue
+- Along the way, Claude sends Yasin one short line in Dutch at each milestone: pushed, CI green or red, the review verdict, merged ([[Way of Working#Pace and status]]).
+- At the end of the task, Claude reports:
   - what was done
   - the test results
   - the review verdict
   - what Yasin must do, if anything
   - which task is next
-- Then Claude **waits** for "next".
+- Then Claude goes on with the next task. Yasin said on 2026-12-03: "als je klaar bent begin met de volgende taak".
 
 ## Definition of Ready
 - The task has acceptance criteria in Linear.
@@ -115,19 +128,21 @@ flowchart TD
 - [ ] No secrets, `.env` files or HR documents in git or in the image
 - [ ] Vault updated: code map, commands, decisions, task status
 - [ ] Task note complete: evidence for each criterion, the reviews and the follow-ups; **Resume here** says done; [[Tasks Index]] updated
-- [ ] Independent review: **APPROVE**
+- [ ] Independent review: no MUST FIX or SHOULD FIX open; follow-ups are in the task note or in a new Linear task
 - [ ] The pull request is merged into `main`; CI is green on the PR and on `main`
 - [ ] Linear is set to **Done**, with a closing comment
 
 ## Before review
-Claude runs this checklist **before** every review, the first one and each re-review. Record the result in the PR description.
+Claude runs this checklist **before** the review, and again before the re-review. Record the result in the PR description.
 - [ ] **Acceptance criteria, word for word:** tick each Linear criterion with its evidence (a test name, command output or CI run id). A criterion that names two things, such as "PyPI and OSV", needs evidence for both.
 - [ ] **Every claim is proven:** each sentence in the docs, step names and comments that says what the system does is backed by a command or a test. If it is not, remove the claim. Example: "pip-audit checks the hashes" was false; `uv sync --locked` does it, and a tampered `uv.lock` proves it.
 - [ ] **No stale lines:** grep the README, both `CLAUDE.md` files and the vault for the words this change touches. Fix every line that is now wrong.
-- [ ] **Try the obvious bypasses first:** for each guard test, apply the obvious ways around it as mutations. Examples: comment the line out, add `|| true`, add an `if`, rename a job, point the command at an empty file. Every mutation must be killed (see [[#Tests for behaviour that already exists (prove them with a mutation)]]).
+- [ ] **Proof in proportion to the risk:** use mutations only for the core of the task, the behaviour its acceptance criteria ask for. We guard against mistakes, not against someone who deliberately changes our own CI or tests. How much to test depends on the kind of task ([[#TDD by kind of task]]).
+- [ ] **Small PR:** under about 300 lines of diff, the lock file not counted. If it is bigger, split the task in Linear.
+- [ ] **Review kit ready:** the acceptance criteria, the PR link, the one command and what is out of scope (step 6).
 
 ## Review checklist
-On top of the acceptance criteria, the reviewer checks the hard rules (CLAUDE.md) and the code quality:
+The reviewer judges the change against the acceptance criteria in Linear. On top of them, it checks the hard rules (CLAUDE.md) and the code quality. Only a real bug or a missed criterion is MUST FIX or SHOULD FIX; everything else is a follow-up (step 6).
 - **Grounded or nothing:** citations only come from `active` versions (from YAS-58/59 on)
 - **Ports and adapters:** no SDK, HTTP or database calls outside `adapters/`
 - **Prompt injection:** document and question text is treated as data
@@ -155,6 +170,17 @@ Run the commands from the code folder `vraag het sam/`.
 - ⚠️ **On the Consumentenbond laptop** a local Python environment does not run. Microsoft Defender Exploit Guard, an IT rule, blocks the new `python.exe` in a venv. We do not work around the rule. Run lint and unit tests in a Linux container instead ([[Deployment and Docker Setup#Lint and unit tests without a local Python]]). CI uses the normal `uv` commands from the table.
 
 Never use the evaluation set to make a test pass ([[Way of Working#Research discipline ✅]]).
+
+### TDD by kind of task
+Decided by Yasin on 2026-12-03. The kind of task decides how much testing it needs.
+
+| Kind of task | Examples | How to test |
+|---|---|---|
+| **Core logic** | chunking, versions, citations, the API | TDD with unit tests and fakes for the ports. The red commit comes before the green commit. |
+| **Adapter** | pgvector, bge-m3, Claude | One integration test per adapter, against the real container. TDD may happen at this level. |
+| **Infra or CI** | Docker, CI, scripts | One smoke or integration test is enough. No extensive guard tests or mutations. |
+| **Experiment** | the choice of a model or a prompt | First a spike without TDD, recorded in the experiment log ([[TPL Experiment Log]]). Afterwards, tests for what stays. |
+| **Answer quality** | correct, complete, grounded answers | Only through the evaluation set ([[Evaluation Strategy]]), never through unit tests. |
 
 ### Tests for behaviour that already exists (prove them with a mutation)
 Sometimes a review finds that existing, correct behaviour has no real test. A new test for it passes at once, so it cannot be red first. In that case, prove the test instead:
@@ -220,7 +246,9 @@ Claude builds the **code tasks** in this order. Yasin owns the **non-code tasks*
 |---|---|---|---|---|
 | 1 | YAS-37 | Project setup: FastAPI skeleton, Docker Compose, pgvector, pytest, ruff, CI | uv + Python 3.12, Docker | ✅ Done (2026-12-03) |
 | 1b | YAS-70 | CI: package vulnerability audit and protected `main` (asked for by Yasin on 2026-12-03) | #1 ✅ | 🔍 In Review |
-| 2 | YAS-38 | Embedding service in Docker (bge-m3) and the EmbeddingModel adapter | #1 ✅; provisional model **bge-m3** chosen on 2026-12-03 ([[ADR-004 Embedding Model]]) | ⏭️ Next |
+| 1c | YAS-71 | Faster checks: one check script (`scripts/check.sh`) and cached runs; speed comes before YAS-38 (Yasin, 2026-12-03) | #1b | ⏭️ Next |
+| 1d | YAS-72 | Vault: one place per fact (task evidence only in the task notes) | #1b | ⏳ |
+| 2 | YAS-38 | Embedding service in Docker (bge-m3) and the EmbeddingModel adapter; the model is cached in a named volume | #1c; provisional model **bge-m3** chosen on 2026-12-03 ([[ADR-004 Embedding Model]]) | ⏳ |
 | 3 | YAS-39 | End-to-end RAG prototype on sample PDFs | #2; Claude API key and 2–3 sample PDFs (YAS-36) | ⏳ |
 | 4 | YAS-55 | PDF intake (docling) and admin add/replace/delete | #3; ADR-002 to ADR-004 decided (YAS-54) | ⏳ |
 | 5 | YAS-56 | Chunking, embedding and storage, with version switching | #4 | ⏳ |

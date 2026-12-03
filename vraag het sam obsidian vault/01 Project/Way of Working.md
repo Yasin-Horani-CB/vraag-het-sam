@@ -23,13 +23,22 @@ Up: [[Project Overview]] · Source: AP §4
 - **Issue tracker:** Linear workspace `vraag-het-sam`, team **YAS**: https://linear.app/vraag-het-sam/team/YAS/overview (reach it through the Linear MCP `linear-server`)
 
 ## Test-driven development ✅ (decided 2026-12-03)
-- Build one Linear task at a time, in the loop **red → green → refactor → update the vault → pull request and independent review → merge → wait for "next"**
-- A new test must **fail** before the code exists. A test that passes before the code exists is a wrong test
-- A fresh agent reviews each task and runs the tests again before anything is merged
+- Build each Linear task in the loop **red → green → refactor → update the vault → pull request and independent review → merge → next task**
+- A new test must **fail** before the code exists. A test that passes before the code exists is a wrong test. How much testing a task needs depends on its kind: core logic, adapter, infra or CI, experiment, or answer quality ([[Implementation Plan#TDD by kind of task]])
+- A fresh agent reviews each task against its acceptance criteria and runs everything again before anything is merged. It sorts each finding itself: only a real bug or a missed criterion is MUST FIX or SHOULD FIX, and everything else is a follow-up. **At most one re-review per task**
 - `main` is protected (since YAS-70): every change arrives through a pull request, and only when the three CI checks are green (lint and unit tests, dependency audit, Docker Compose and integration tests)
-- Claude opens the pull request for each task. Claude merges it only after the independent review approves and CI is green
-- Before every review, Claude runs the *Before review* checklist itself. Each review gets one fix round, and then one focused re-review ([[Implementation Plan#Before review]])
-- Full loop, Definition of Done and task order: [[Implementation Plan]]
+- Claude opens the pull request for each task. Claude merges it only when no MUST FIX or SHOULD FIX is open and CI is green
+- Before every review, Claude runs the *Before review* checklist itself ([[Implementation Plan#Before review]])
+- Full loop, review rules, Definition of Done and task order: [[Implementation Plan]]
+
+## Pace and status
+✅ Decided by Yasin on 2026-12-03.
+- **No idle waiting.** While CI or the review of task N runs, Claude starts task N+1 locally: the branch, the task note and the red tests. The WIP limit still holds: at most 1 task In Progress and 1 In Review. Claude pushes N+1 only after N is merged.
+- **One place for the status.** At every step, Claude updates **Resume here** in the task note and the active task in the [[Tasks Index]]. At each milestone, Claude sends Yasin one short line in Dutch: pushed, CI green or red, the review verdict, merged.
+- **Timebox.** If a task takes longer than one work session, or a real bug is left after the re-review, Claude stops. Claude tells Yasin in three sentences what is going on, and asks what Yasin wants.
+- **Small tasks.** A pull request stays small: as a guide, under about 300 lines of diff, the lock file not counted. A bigger task is split in Linear first.
+- **Speed first.** The task that adds one check script and cached runs (YAS-71) comes before YAS-38. YAS-38 also caches the bge-m3 model in a named volume. Each of these tasks notes the time before and after.
+- **Proof in proportion to the risk.** Mutations are used only for the core of a task. We guard against mistakes, not against someone who deliberately changes our own CI.
 
 ## Requirements
 - Prioritised with **MoSCoW** → [[TPL Requirement]]

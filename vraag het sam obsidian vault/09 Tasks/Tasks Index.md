@@ -20,8 +20,13 @@ Linear stays the source of truth for the acceptance criteria and the status.
 3. Check that it is still true: run `git log --oneline -3` on the branch named there, and look at the task in Linear.
 4. Continue the loop from [[Implementation Plan#The loop for each task]].
 
-> **Active task:** [[YAS-70 CI package vulnerability audit and protected main]]: In Review (PR #1; re-review running).
-> **Next tasks:** a small new Linear task first: one script for all checks, one place per fact in the vault, and faster runs. Then YAS-38, the embedding service (bge-m3). Each note is created when its task starts.
+> **Active task:** [[YAS-70 CI package vulnerability audit and protected main]]: In Review (PR #1). The re-review is done; the merge waits for Yasin.
+> **Next tasks:**
+> 1. YAS-71: one check script and cached runs
+> 2. YAS-72: one place per fact in the vault
+> 3. YAS-38: the embedding service (bge-m3)
+>
+> Each note is created when its task starts.
 
 ## All task notes
 | Linear | Task note | Status |

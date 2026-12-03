@@ -65,15 +65,18 @@ Neem geen van deze besluiten stilzwijgend in code. Leg ze vast als ADR met `06 T
 
 ## Werkwijze per taak: TDD (verplicht)
 Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implementation Plan.md`. Daar staan ook de takenvolgorde en de Definition of Done.
-1. **Eén taak tegelijk.** Begin pas aan de volgende taak als Yasin "volgende" of "next" zegt.
-2. **Start:** zet de taak in Linear op In Progress en maak een branch met de Linear-branchnaam vanaf `main`.
-3. **Rood:** schrijf eerst tests vanuit de acceptatiecriteria en draai ze. Elke nieuwe test moet **falen**, omdat het gedrag nog ontbreekt. Slaagt een test al vóór de code? Dan is de test fout: maak hem scherper. Commit als `test(YAS-nn): … (red)`.
+1. **Max 1 taak In Progress en 1 In Review.** Loopt de CI of de review van taak N, begin dan taak N+1 lokaal: de branch, de taaknote en de rode tests. Push N+1 pas als N gemerged is.
+2. **Start:** zet de taak in Linear op In Progress en maak een branch met de Linear-branchnaam vanaf `main`. Wordt de diff waarschijnlijk groter dan ~300 regels (zonder lockfile)? Splits de taak dan eerst in Linear.
+3. **Rood:** schrijf eerst tests vanuit de acceptatiecriteria en draai ze. Elke nieuwe test moet **falen**, omdat het gedrag nog ontbreekt. Slaagt een test al vóór de code? Dan is de test fout: maak hem scherper. Commit als `test(YAS-nn): … (red)`. Hoeveel je test, hangt af van het soort taak (kernlogica, adapter, infra/CI, experiment, antwoordkwaliteit). Zie *TDD by kind of task* in het Implementation Plan.
 4. **Groen:** schrijf zo weinig mogelijk code tot alle tests en ruff slagen.
 5. **Refactor:** ruim op; de tests blijven groen.
 6. **Vault bijwerken:** de code map, commando's, besluiten en de status in het Implementation Plan. Commit als `feat(YAS-nn): … (green)`.
-7. **Pull request en onafhankelijke review:** push de branch, open een pull request (`YAS-nn: <titel>`) en zet de taak in Linear op In Review. Een **nieuwe agent** reviewt tegen de acceptatiecriteria en draait de tests zelf opnieuw; CI draait op de PR. Vraagt de review om wijzigingen, dan gaat de taak terug naar In Progress met een opmerking en terug naar stap 4.
-8. **Pas na APPROVE en groene CI:** merge de pull request en zet de taak in Linear op Done met een slotopmerking. `main` is beschermd (sinds YAS-70): GitHub weigert een directe push en een merge zolang een check rood is of de branch achterloopt.
-9. **Meld het aan Yasin en wacht.**
+7. **Pull request en onafhankelijke review:** push de branch, open een pull request (`YAS-nn: <titel>`) en zet de taak in Linear op In Review. Een **nieuwe agent** krijgt de reviewkit (zie stap 6 in het Implementation Plan). Hij reviewt tegen de acceptatiecriteria en draait alles zelf opnieuw. CI draait op de PR.
+   - De reviewer deelt elke bevinding zelf in. MUST/SHOULD FIX is alleen een echte bug of een gemist criterium. Al het andere is een vervolgpunt in de taaknote. Pas die indeling niet aan.
+   - Bij MUST/SHOULD FIX: de taak gaat terug naar In Progress. Doe één fixronde (één rode en één groene commit).
+   - Daarna volgt **maximaal één re-review**. Wat dan nog over is, wordt een nieuwe Linear-taak. Is het een echte bug? Stop dan en leg het in drie zinnen aan Yasin voor.
+8. **Pas als er geen MUST/SHOULD FIX openstaat en CI groen is:** merge de pull request en zet de taak in Linear op Done, met een slotopmerking. `main` is beschermd (sinds YAS-70): GitHub weigert een directe push, en ook een merge zolang een check rood is of de branch achterloopt.
+9. **Status:** werk na elke stap *Resume here* in de taaknote en de actieve taak in de Tasks Index bij. Stuur Yasin bij elke mijlpaal één korte regel in het Nederlands: gepusht, CI groen/rood, reviewuitslag, gemerged. Duurt een taak langer dan één werksessie? Stop dan en vraag Yasin wat er moet gebeuren. Daarna ga je door met de volgende taak.
 
 Commando's (vanuit deze map):
 - `uv run ruff check .` en `uv run ruff format --check .`
