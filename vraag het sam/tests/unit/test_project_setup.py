@@ -87,7 +87,8 @@ def test_runtime_is_the_default_stage_and_runs_as_non_root_with_a_healthcheck() 
     assert list(stages)[-1] == "runtime", "the last stage is what `docker build` produces"
     runtime = stages["runtime"]
     assert users(runtime), "the runtime stage must switch to a non-root USER itself"
-    assert users(runtime)[-1] not in {"root", "0"}
+    user = users(runtime)[-1].split(":")[0]  # USER may be "name:group" or "uid:gid"
+    assert user not in {"root", "0"}, "the final image must not run as root"
     healthchecks = [line for line in runtime["instructions"] if line.startswith("HEALTHCHECK")]
     assert healthchecks and "/health" in " ".join(runtime["instructions"])
 
@@ -158,6 +159,14 @@ def test_env_file_is_kept_out_of_git_and_out_of_the_image() -> None:
         ["git", "check-ignore", "-q", str(PROJECT / ".env")], cwd=REPO, check=False
     )
     assert ignored.returncode == 0, ".env must be ignored by git"
+
+
+def test_dockerignore_also_excludes_secrets_and_caches_in_subfolders() -> None:
+    """A pattern like `.env` only matches the root of the build context; `**/` matches any depth."""
+    patterns = set(read(PROJECT / ".dockerignore").split())
+
+    for pattern in ["**/.env", "**/__pycache__", "**/*.pyc", "**/.pytest_cache", "**/.ruff_cache"]:
+        assert pattern in patterns, f".dockerignore needs {pattern}"
 
 
 # --- CI and README ------------------------------------------------------------------------------
