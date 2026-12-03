@@ -88,6 +88,7 @@ flowchart TD
 ### 7. Merge the pull request
 - Merge only when **both** are true: the review says APPROVE, and all CI checks on the PR are green.
 - Merge the PR on GitHub with a merge commit. `main` is protected, so GitHub refuses the merge while a check is red or the branch is behind `main` (since YAS-70).
+- **Auto-merge** (decided by Yasin on 2026-12-03): as soon as the review says APPROVE, Claude turns on auto-merge for the PR. GitHub then merges it by itself when every required check is green, so nobody has to wait for CI. Auto-merge never replaces the review: it is turned on only after APPROVE.
 - Update the local `main` (`git pull`).
 - In Linear, set the status to **Done** with a comment: what was built, the test results, the review verdict, the PR link and the commit ids.
 - Changes made only to documentation also go through a pull request.
