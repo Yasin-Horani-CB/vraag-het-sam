@@ -15,7 +15,8 @@ How the backend and its database are packaged, configured and started: locally, 
 | Service | Image | Purpose | Port | Data |
 |---|---|---|---|---|
 | `api` | built from the project `Dockerfile` (Python + FastAPI + uvicorn) | the backend: all layers L1–L8 | 8000 | uploaded PDFs in volume `uploads` |
-| `db` 🟡 | `pgvector/pgvector:pg17` | documents, versions, passages, vectors, answer log | 5432 | volume `pgdata` |
+| `db` 🟡 | `pgvector/pgvector:0.8.7-pg17` (provisional, see [[ADR-003 Storage and Vector Search]]) | documents, versions, passages, vectors, answer log | 5432 (bound to `127.0.0.1` only) | volume `pgdata` |
+| `test` (profile `test`) | built from the `test` stage of the `Dockerfile` | integration tests against the real `db` and `api`. Starts only on request | — | — |
 | `chroma` (alternative, for E3) | `chromadb/chroma` | vector store, if Chroma is chosen or compared | 8001 | volume `chromadata` |
 | test interface | ❓ served by `api` or as its own small container | pilot UI → [[Layer - Test Interface]] | — | — |
 
@@ -29,11 +30,26 @@ These map to the config keys in [[TPL Code Scaffold - Module Layout#Config keys 
 ## Everyday commands
 | Goal | Command |
 |---|---|
-| Start everything | `docker compose up -d --build` |
+| First time | `cp .env.example .env`, then set your own `POSTGRES_PASSWORD` |
+| Start everything and wait until healthy | `docker compose up -d --build --wait` |
+| Check | open http://localhost:8000/health → `{"status":"ok","database":"ok"}` |
 | Follow the API logs | `docker compose logs -f api` |
-| Run the tests in the container | `docker compose run --rm api pytest` |
+| Integration tests (real database and API; `--build` keeps the test image current) | `docker compose --profile test run --rm --build test` |
+| Lint and unit tests | `uv run ruff check . && uv run ruff format --check . && uv run pytest` |
 | Stop (data is kept) | `docker compose down` |
 | Reset the database (⚠️ deletes all data) | `docker compose down -v` |
+
+All commands run from the code folder `vraag het sam/`. The real files are there: `Dockerfile` (stages `base`, `test`, `runtime`), `docker-compose.yml`, `.env.example`, `.dockerignore`. [[TPL Docker Setup]] is the template they came from.
+
+### Lint and unit tests without a local Python
+On the Consumentenbond laptop, Microsoft Defender Exploit Guard blocks new unknown `.exe` files, including the `python.exe` of a uv virtual environment (checked 2026-12-03: Defender event 1121, an IT-administrator rule). Do not work around that rule. Run lint and unit tests in a Linux container instead. Run it from the repository root:
+```powershell
+docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
+  -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_LINK_MODE=copy -e GIT_CONFIG_COUNT=1 `
+  -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' python:3.12.16 `
+  sh -c "pip install -q uv==0.13.12 && uv sync --locked -q && uv run ruff check --no-cache . && uv run ruff format --no-cache --check . && uv run pytest -m 'not integration' -p no:cacheprovider"
+```
+(The same block is in the code README.) Ask IT whether the rule can allow the project folder, if a local Python is wanted.
 
 ## Rules
 - **No secrets in the image or in git:** keys only through `.env` or the platform's secret store.
@@ -41,7 +57,7 @@ These map to the config keys in [[TPL Code Scaffold - Module Layout#Config keys 
 - **Health checks:** `api` exposes `GET /health`; `db` uses `pg_isready`; `api` starts only when `db` is healthy.
 - **Persistent data in named volumes**, so a rebuild never deletes documents.
 - **Non-root user** in the API image ([[Cross-Cutting - Security and Guardrails]]).
-- Integration tests can use **Testcontainers** to start a throwaway pgvector container.
+- Integration tests run in the compose `test` service against the real `db` and `api` (`docker compose --profile test run --rm --build test`). Testcontainers stays an option if tests ever need their own throwaway database.
 
 ## Handover (AP §3)
 An admin must be able to set up the test environment and add, replace or delete a document. With Docker this becomes: clone the repo → copy `.env.example` to `.env` and fill it in → `docker compose up -d` → use the admin endpoints ([[Flow - Document Lifecycle]]). Write this out step by step in the admin instructions (Linear YAS-34).

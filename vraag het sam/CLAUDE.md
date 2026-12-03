@@ -5,7 +5,8 @@
 - **Opdrachtgever/eigenaar van de inhoud:** Mens & Werk (HR).
 - **LLM:** **Claude** staat vast (afgesproken met de werkgever). Welk model/tier en de toegangsroute zijn nog open.
 - **Context:** afstudeeropdracht HBO-ICT (deeltijd), uitgevoerd door een Java-backenddeveloper van de Consumentenbond.
-- **Status (dec 2026):** er is nog geen code. Start op 8 feb 2027.
+- **Status (dec 2026):** alleen het projectskelet bestaat (YAS-37: FastAPI `/health`, Docker Compose, tests, CI). Er is nog geen RAG-logica. Officiële start op 8 feb 2027. De code staat in deze map (`src/vraaghetsam/`, `tests/`); zie `README.md`.
+- **Let op, laptop van de Consumentenbond:** Defender Exploit Guard blokkeert de `python.exe` van een lokale venv (regel van IT, niet omzeilen). Draai lint en unittests in een container; het commando staat in `README.md` en in `Deployment and Docker Setup.md`.
 
 ## Kennisbank (lees deze eerst)
 De volledige context staat in de Obsidian-vault: `../vraag het sam obsidian vault/`
@@ -74,7 +75,9 @@ Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implemen
 Commando's (vanuit deze map):
 - `uv run ruff check .`
 - `uv run pytest -m "not integration"`
-- `docker compose --profile test run --rm test`
+- `docker compose --profile test run --rm --build test` (integratietests; zonder database faalt de run, hij slaat niets stil over)
+
+Een test voor gedrag dat al bestaat kan niet eerst rood zijn. Bewijs zo'n test dan met een **mutatie**: breek de code expres in een kopie en controleer dat de test faalt (zie het Implementation Plan).
 - Requirements volgens MoSCoW. Tests gekoppeld aan requirements (ISTQB).
 - Experimenten: verander per experiment **één factor**, leg de criteria en wegingen vooraf vast, en noteer de Claude-versie. Resultaten gaan naar een vergelijkingsmatrix.
 - De evaluatieset blijft **gescheiden** van de ontwikkelvragen: tune nooit op de evaluatievragen.

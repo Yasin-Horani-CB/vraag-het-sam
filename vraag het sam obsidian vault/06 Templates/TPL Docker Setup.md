@@ -9,6 +9,8 @@ Up: [[Templates Index]] · Explanation: [[Deployment and Docker Setup]] · Decis
 
 Starter files for the project root. 🟡 Pin the versions (`{{…}}`) when the project starts. Choose a Python version that all dependencies support, docling included.
 
+> ✅ **Used in YAS-37 (2026-12-03).** The real files are in the code folder `vraag het sam/`. They differ from this template: the Dockerfile uses uv and has the stages `base`, `test` and `runtime`; compose has a `test` profile and publishes ports on `127.0.0.1` only; versions are pinned (`python:3.12.16-slim`, `uv 0.13.12`, `pgvector/pgvector:0.8.7-pg17`). Treat this note as the starting template for new projects; see [[Deployment and Docker Setup]] for the current setup.
+
 ## `Dockerfile`
 ```dockerfile
 FROM python:{{3.12}}-slim

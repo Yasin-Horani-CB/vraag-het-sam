@@ -36,3 +36,17 @@ Criteria (AP §4): search quality, **metadata filters**, indexing time, **update
 ## Invariants 💡
 - Retrieval may only return passages whose version is `active`.
 - Deleting a document removes or disables its passages **and** vectors in one operation. In option 2 this is a cross-store consistency risk → [[Risk Register]] (R-05)
+
+## Code map ✅ (built in YAS-37)
+Only the connection exists so far. The tables and the `PassageStore` come with YAS-55 and YAS-56.
+
+| What | Where |
+|---|---|
+| Engine factory for PostgreSQL (psycopg 3, SQLAlchemy Core, 3 s connect timeout, `pool_pre_ping`) | `vraag het sam/src/vraaghetsam/adapters/store/database.py` |
+| `DatabaseProbe` port (`is_available()`) | `ports/protocols.py` |
+| `SqlAlchemyDatabaseProbe`: runs `SELECT 1`, logs only the error type | `adapters/store/database_probe.py` |
+| The `vector` extension is created on the first start of an empty database volume | `vraag het sam/docker/db/init/001-extensions.sql` |
+| Database image: `pgvector/pgvector:0.8.7-pg17` (PostgreSQL 17.12, pgvector 0.8.7) | `docker-compose.yml` |
+
+🟡 The prototype uses pgvector provisionally. This is **not** the decision of [[ADR-003 Storage and Vector Search]]. Experiment E3 (YAS-49) still compares it with Chroma. Because the code reaches the database only through ports, a change stays cheap.
+Tests: `tests/integration/test_database.py`.

@@ -15,6 +15,20 @@ info/
 vraag het sam obsidian vault/Welcome.md
 vraag het sam obsidian vault/create a link.md
 
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Local data (uploaded documents never go into git)
+**/data/
+
 # OS / editor
 .DS_Store
 Thumbs.db

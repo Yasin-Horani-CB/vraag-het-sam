@@ -1,0 +1,68 @@
+# Vraag het Sam: local and test environment.
+#   cp .env.example .env              (then set POSTGRES_PASSWORD)
+#   docker compose up -d --build --wait
+#   docker compose --profile test run --rm --build test
+name: vraaghetsam
+
+x-database-url: &database-url postgresql+psycopg://vraaghetsam:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/vraaghetsam
+
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    env_file: .env
+    environment:
+      DATABASE_URL: *database-url
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - uploads:/app/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:0.8.7-pg17
+    environment:
+      POSTGRES_DB: vraaghetsam
+      POSTGRES_USER: vraaghetsam
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs only on the first start of an empty volume: creates the pgvector extension
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vraaghetsam -d vraaghetsam"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Integration tests against the real database and the running API. Starts only on request.
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    environment:
+      DATABASE_URL: *database-url
+      API_BASE_URL: http://api:8000
+      # The integration tests must run here: without a database the run fails instead of skipping
+      REQUIRE_INTEGRATION: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  # Alternative vector store for experiment E3 (YAS-49). Add it when that experiment starts.
+  # chroma:
+  #   image: chromadb/chroma:<pinned version>
+
+volumes:
+  pgdata:
+  uploads:

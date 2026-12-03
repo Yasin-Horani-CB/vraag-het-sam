@@ -1,0 +1,2 @@
+# Use LF line endings for everything in the code folder, so files behave the same in Linux containers
+* text=auto eol=lf

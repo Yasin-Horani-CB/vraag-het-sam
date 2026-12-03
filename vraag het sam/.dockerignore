@@ -1,0 +1,13 @@
+# Never in an image: secrets, local environments, caches, data. `**/` matches at any depth.
+.env
+**/.env
+.git
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+data/
+docker/
+README.md
+CLAUDE.md
