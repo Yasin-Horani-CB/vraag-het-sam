@@ -20,11 +20,10 @@ Linear stays the source of truth for the acceptance criteria and the status.
 3. Check that it is still true: run `git log --oneline -3` on the branch named there, and look at the task in Linear.
 4. Continue the loop from [[Implementation Plan#The loop for each task]].
 
-> **Active task:** [[YAS-70 CI package vulnerability audit and protected main]]: In Review (PR #1). The re-review is done; the merge waits for Yasin.
+> **Active task:** YAS-71, one check script and cached runs: In Progress. Its branch is `yhorani/yas-71-faster-checks-one-check-script-and-cached`; its note arrives with its pull request.
 > **Next tasks:**
-> 1. YAS-71: one check script and cached runs
-> 2. YAS-72: one place per fact in the vault
-> 3. YAS-38: the embedding service (bge-m3)
+> 1. YAS-72: one place per fact in the vault
+> 2. YAS-38: the embedding service (bge-m3)
 >
 > Each note is created when its task starts.
 
@@ -32,7 +31,7 @@ Linear stays the source of truth for the acceptance criteria and the status.
 | Linear | Task note | Status |
 |---|---|---|
 | YAS-37 | [[YAS-37 Project setup FastAPI skeleton with Docker Compose and pgvector]] | ✅ Done (2026-12-03) |
-| YAS-70 | [[YAS-70 CI package vulnerability audit and protected main]] | 🔍 In Review |
+| YAS-70 | [[YAS-70 CI package vulnerability audit and protected main]] | ✅ Done (2026-12-03) |
 
 The order of the tasks that are still open is in [[Implementation Plan#Task order]].
 
