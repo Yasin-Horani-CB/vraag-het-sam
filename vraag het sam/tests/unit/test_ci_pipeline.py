@@ -50,7 +50,27 @@ def test_dependency_audit_job_checks_every_locked_package() -> None:
     assert "--all-groups" in exports[0], "audit the dev tools too: CI runs them"
     audits = [command for command in commands if command.startswith("uv run pip-audit")]
     assert audits, "the job must run pip-audit"
-    assert "--strict" in audits[0] and "-r" in audits[0].split()
+    for audit in audits:
+        assert "--strict" in audit and "-r" in audit.split(), audit
+
+
+def vulnerability_service(audit: str) -> str:
+    words = audit.split()
+    for flag in ("--vulnerability-service", "-s"):
+        if flag in words:
+            return words[words.index(flag) + 1].lower()
+    return "pypi"  # the pip-audit default
+
+
+def test_dependency_audit_asks_both_pypi_and_osv() -> None:
+    commands = run_commands(jobs_by_name()[AUDIT_JOB])
+    audits = [command for command in commands if command.startswith("uv run pip-audit")]
+
+    services = {vulnerability_service(audit) for audit in audits}
+    assert services >= {"pypi", "osv"}, (
+        f"audits ask only {sorted(services)}: PyPI also checks that the locked hashes are "
+        "the real ones, OSV adds the GitHub advisories"
+    )
 
 
 def test_dependency_audit_also_runs_weekly_and_on_demand() -> None:
