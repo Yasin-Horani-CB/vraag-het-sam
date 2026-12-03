@@ -183,4 +183,27 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 |---|---|---|---|
 | 2026-12-03 | YAS-36 (part) | uv 0.13.12 and Python 3.12.16 installed with uv | — |
 | 2026-12-03 | YAS-37 | **Red:** all 25 unit tests failed before the code existed. 18 failed and 7 could not be imported. The commit message says "22", which is a counting error. **Green:** 25 unit tests and 4 integration tests pass and `ruff` is clean. The stack starts with `docker compose up -d --build --wait`; `/health` is `ok`, or `503` with the database stopped. A Defender rule blocks a local venv, so lint and tests ran in a container. | `d7618aa` (red) · `ac72574` (green) |
-| 2026-12-03 | YAS-37, review 1 | **APPROVE** with 5 SHOULD FIX points, all fixed in this task. **Red:** 7 new tests failed. **Green:** 32 unit tests and 4 integration tests pass. The app refuses to start without a valid `DATABASE_URL`; the engine is released at shutdown. Required integration tests fail instead of skipping (`REQUIRE_INTEGRATION=1`). The test image is rebuilt (`--build`). Stricter setup tests caught 7 of 7 mutations (review 1 found 5 that survived). | `aab16ae` (red) · see the git log (green) |
+| 2026-12-03 | YAS-37, review 1 | **APPROVE** with 5 SHOULD FIX points, all fixed in this task. **Red:** 7 new tests failed. **Green:** 32 unit tests and 4 integration tests pass. The app refuses to start without a valid `DATABASE_URL`; the engine is released at shutdown. Required integration tests fail instead of skipping (`REQUIRE_INTEGRATION=1`). The test image is rebuilt (`--build`). Stricter setup tests caught 7 of 7 mutations (review 1 found 5 that survived); see [[#Mutation evidence for YAS-37]]. | `aab16ae` (red) · `fa401e1` (green) |
+| 2026-12-03 | YAS-37, review 2 | **APPROVE**, with 2 SHOULD FIX points that are now fixed. Review 2 also confirmed that the 5 points from review 1 are fixed, using a clean-machine run (`git archive`, `--no-cache`, `--pull`). **Red:** 1 new test failed (`.dockerignore` must cover subfolders). **Green:** `.dockerignore` uses `**/` patterns, so the host `__pycache__` is no longer in the image. The non-root check also catches `USER 0:0`. Old command hints, the password wording and the Testcontainers line are corrected. | `576de54` (red) · see the git log (green) |
+
+### Mutation evidence for YAS-37
+Each mutation was applied to a throwaway copy of the repo, inside a container. The named test had to **fail**. The script is in the task's Linear comments; repeat it with `sh mutate.sh`.
+
+| # | Mutation (deliberate fault) | Caught by | Result |
+|---|---|---|---|
+| 1 | Runtime stage without `USER appuser` | `test_runtime_is_the_default_stage_and_runs_as_non_root_with_a_healthcheck` | killed |
+| 2 | Runtime stage `USER 0:0` | same test | killed |
+| 3 | API port `"8000:8000"` (all interfaces) | `test_compose_publishes_ports_on_localhost_only` | killed |
+| 4 | `python:3.12-slim` (floating tag) | `test_every_base_image_is_pinned_to_an_exact_version` | killed |
+| 5 | `uv:0` (floating tag) | same test | killed |
+| 6 | `pgvector:pg17` (floating tag) | `test_compose_has_an_api_and_an_exactly_pinned_pgvector_database` | killed |
+| 7 | Composition root returns an always-healthy probe | `test_wiring.py::test_health_uses_the_real_database_probe` | killed |
+| 8 | CI unit-test step commented out | `test_ci_runs_lint_and_all_tests_on_every_pull_request` | killed |
+| 9 | `.dockerignore` excludes `__pycache__` only at the root | `test_dockerignore_also_excludes_secrets_and_caches_in_subfolders` | killed |
+
+Review 2 independently ran 11 variants of mutations 1–8 (all killed) and 25 of its own: 18 killed, 7 survived. The survivors are known gaps for later tasks:
+- CI step with `if: false`, or `pytest … || true`
+- the probe logging the full driver message (needs a `caplog` test)
+- `connect_timeout` removed
+- `sqlalchemy` imported in `domain/` (needs an import-boundary test)
+- runtime stage `FROM test`, which `docker build` itself catches

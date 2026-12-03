@@ -57,7 +57,7 @@ docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
 - **Health checks:** `api` exposes `GET /health`; `db` uses `pg_isready`; `api` starts only when `db` is healthy.
 - **Persistent data in named volumes**, so a rebuild never deletes documents.
 - **Non-root user** in the API image ([[Cross-Cutting - Security and Guardrails]]).
-- Integration tests can use **Testcontainers** to start a throwaway pgvector container.
+- Integration tests run in the compose `test` service against the real `db` and `api` (`docker compose --profile test run --rm --build test`). Testcontainers stays an option if tests ever need their own throwaway database.
 
 ## Handover (AP §3)
 An admin must be able to set up the test environment and add, replace or delete a document. With Docker this becomes: clone the repo → copy `.env.example` to `.env` and fill it in → `docker compose up -d` → use the admin endpoints ([[Flow - Document Lifecycle]]). Write this out step by step in the admin instructions (Linear YAS-34).

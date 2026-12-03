@@ -20,7 +20,7 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 RUN useradd --create-home --uid 10001 appuser
 
-# Integration tests: run with `docker compose --profile test run --rm test`
+# Integration tests: run with `docker compose --profile test run --rm --build test`
 FROM base AS test
 RUN uv sync --locked --no-editable
 COPY tests ./tests

@@ -17,7 +17,7 @@ docker compose up -d --build --wait  # starts the api and db containers, waits u
 ```
 
 About `POSTGRES_PASSWORD`:
-- Use only letters, digits, `-` and `_`. Compose puts it unchanged into the database URL, so characters such as `@`, `/`, `:` or `%` break the connection (`/health` then answers 503).
+- Use only letters, digits, `-` and `_`. Compose puts it unchanged into the database URL, so characters such as `@` or `%` break the connection (`/health` then answers 503), and Compose treats `$` as the start of a variable.
 - The database takes the password only on its **first** start. To change it later, run `docker compose down -v` (this deletes all data) and start again.
 
 Check it: open http://localhost:8000/health. You should see `{"status":"ok","database":"ok"}`. The API docs are at http://localhost:8000/docs.
