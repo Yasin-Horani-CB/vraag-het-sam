@@ -27,6 +27,8 @@ Up: [[Project Overview]] · Source: AP §4
 - A new test must **fail** before the code exists. A test that passes before the code exists is a wrong test
 - A fresh agent reviews each task and runs the tests again before anything is merged
 - `main` is protected (since YAS-70): every change arrives through a pull request, and only when the three CI checks are green (lint and unit tests, dependency audit, Docker Compose and integration tests)
+- Claude opens the pull request for each task. Claude merges it only after the independent review approves and CI is green
+- Before every review, Claude runs the *Before review* checklist itself. Each review gets one fix round, and then one focused re-review ([[Implementation Plan#Before review]])
 - Full loop, Definition of Done and task order: [[Implementation Plan]]
 
 ## Requirements

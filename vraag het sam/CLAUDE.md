@@ -77,9 +77,16 @@ Commando's (vanuit deze map):
 - `uv run pytest -m "not integration"`
 - `docker compose --profile test run --rm --build test` (integratietests; zonder database faalt de run, hij slaat niets stil over)
 - `uv lock --check` (klopt `uv.lock` nog met `pyproject.toml`?)
-- Pakketaudit: `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` en daarna `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service pypi -r /tmp/requirements.txt`, en hetzelfde met `--vulnerability-service osv` (PyPI controleert ook de hashes, OSV voegt de GitHub-advisories toe)
+- Pakketaudit: `uv sync --locked` (controleert de hashes) en daarna `sh scripts/audit-dependencies.sh` (PyPI en OSV, alle pakketten). Het containercommando staat in de README, sectie *Dependency audit*.
 
-CI (`.github/workflows/ci.yml`) heeft drie verplichte checks: **Lint and unit tests**, **Dependency audit** en **Docker Compose and integration tests**. De audit draait ook elke maandag. Een CI-stap mag nooit stil slagen: geen `continue-on-error`, geen `if: false`, geen `|| true` (een test bewaakt dit).
+CI (`.github/workflows/ci.yml`) heeft drie verplichte checks: **Lint and unit tests**, **Dependency audit** en **Docker Compose and integration tests**. De audit draait ook elke maandag. Regels (`tests/unit/test_ci_pipeline.py` bewaakt ze):
+- Hernoem nooit een job.
+- Geen job-level `if`: een overgeslagen verplichte check telt als geslaagd.
+- Een step-`if` mag alleen `failure()` of `always()` zijn.
+- Geen `continue-on-error` en geen `||` in een run-regel.
+- `shell: bash` blijft staan (pipefail).
+
+Draai vóór elke review de checklist *Before review* uit het Implementation Plan.
 
 Een test voor gedrag dat al bestaat kan niet eerst rood zijn. Bewijs zo'n test dan met een **mutatie**: breek de code expres in een kopie en controleer dat de test faalt (zie het Implementation Plan).
 - Requirements volgens MoSCoW. Tests gekoppeld aan requirements (ISTQB).
