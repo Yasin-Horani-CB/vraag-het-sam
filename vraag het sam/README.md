@@ -49,7 +49,26 @@ docker run --rm -v "${PWD}:/repo" -w "/repo/vraag het sam" `
 
 Unit tests replace the database with fakes and need nothing running. Integration tests need the stack: start it first with `docker compose up -d --build --wait`.
 
-CI (`.github/workflows/ci.yml` in the repository root) runs lint, the unit tests and the integration tests on every pull request and on every push to `main`.
+## Dependency audit
+Every package version is fixed in `uv.lock`. The audit checks all of them, runtime and dev tools, against the [OSV](https://osv.dev) database of known vulnerabilities:
+
+```bash
+uv lock --check   # uv.lock still matches pyproject.toml
+uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt
+uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt
+```
+
+If it finds a vulnerability, upgrade the package (`uv lock --upgrade-package <name>`), run the tests, and open a pull request. On a laptop without a local Python, run the same three commands inside the `python:3.12.16` container shown above.
+
+## CI and the protected `main` branch
+CI (`.github/workflows/ci.yml` in the repository root) has three jobs:
+- **Lint and unit tests**, including the `uv.lock` check
+- **Dependency audit**
+- **Docker Compose and integration tests**
+
+They run on every pull request, on every push to `main`, every Monday morning (the weekly audit for new vulnerabilities) and on demand (Actions → CI → *Run workflow*).
+
+`main` is protected. Changes arrive only through a pull request, and only when all three jobs are green on an up-to-date branch. This also applies to admins.
 
 ## Layout
 ```

@@ -5,7 +5,7 @@
 - **Opdrachtgever/eigenaar van de inhoud:** Mens & Werk (HR).
 - **LLM:** **Claude** staat vast (afgesproken met de werkgever). Welk model/tier en de toegangsroute zijn nog open.
 - **Context:** afstudeeropdracht HBO-ICT (deeltijd), uitgevoerd door een Java-backenddeveloper van de Consumentenbond.
-- **Status (dec 2026):** alleen het projectskelet bestaat (YAS-37: FastAPI `/health`, Docker Compose, tests, CI). Er is nog geen RAG-logica. Officiële start op 8 feb 2027. De code staat in deze map (`src/vraaghetsam/`, `tests/`); zie `README.md`.
+- **Status (dec 2026):** alleen het projectskelet bestaat (YAS-37: FastAPI `/health`, Docker Compose, tests, CI; YAS-70: pakketaudit en beschermde `main`). Er is nog geen RAG-logica. Officiële start op 8 feb 2027. De code staat in deze map (`src/vraaghetsam/`, `tests/`); zie `README.md`.
 - **Let op, laptop van de Consumentenbond:** Defender Exploit Guard blokkeert de `python.exe` van een lokale venv (regel van IT, niet omzeilen). Draai lint en unittests in een container; het commando staat in `README.md` en in `Deployment and Docker Setup.md`.
 
 ## Kennisbank (lees deze eerst)
@@ -68,14 +68,18 @@ Het volledige plan staat in `../vraag het sam obsidian vault/01 Project/Implemen
 4. **Groen:** schrijf zo weinig mogelijk code tot alle tests en ruff slagen.
 5. **Refactor:** ruim op; de tests blijven groen.
 6. **Vault bijwerken:** de code map, commando's, besluiten en de status in het Implementation Plan. Commit als `feat(YAS-nn): … (green)`.
-7. **Onafhankelijke review:** zet de taak in Linear op In Review. Een **nieuwe agent** reviewt tegen de acceptatiecriteria en draait de tests zelf opnieuw. Vraagt de review om wijzigingen, dan gaat de taak terug naar In Progress met een opmerking en terug naar stap 4.
-8. **Pas na APPROVE:** merge naar `main`, push, en zet de taak in Linear op Done met een slotopmerking.
+7. **Pull request en onafhankelijke review:** push de branch, open een pull request (`YAS-nn: <titel>`) en zet de taak in Linear op In Review. Een **nieuwe agent** reviewt tegen de acceptatiecriteria en draait de tests zelf opnieuw; CI draait op de PR. Vraagt de review om wijzigingen, dan gaat de taak terug naar In Progress met een opmerking en terug naar stap 4.
+8. **Pas na APPROVE en groene CI:** merge de pull request en zet de taak in Linear op Done met een slotopmerking. `main` is beschermd (sinds YAS-70): GitHub weigert een directe push en een merge zolang een check rood is of de branch achterloopt.
 9. **Meld het aan Yasin en wacht.**
 
 Commando's (vanuit deze map):
-- `uv run ruff check .`
+- `uv run ruff check .` en `uv run ruff format --check .`
 - `uv run pytest -m "not integration"`
 - `docker compose --profile test run --rm --build test` (integratietests; zonder database faalt de run, hij slaat niets stil over)
+- `uv lock --check` (klopt `uv.lock` nog met `pyproject.toml`?)
+- Pakketaudit: `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` en daarna `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt`
+
+CI (`.github/workflows/ci.yml`) heeft drie verplichte checks: **Lint and unit tests**, **Dependency audit** en **Docker Compose and integration tests**. De audit draait ook elke maandag. Een CI-stap mag nooit stil slagen: geen `continue-on-error`, geen `if: false`, geen `|| true` (een test bewaakt dit).
 
 Een test voor gedrag dat al bestaat kan niet eerst rood zijn. Bewijs zo'n test dan met een **mutatie**: breek de code expres in een kopie en controleer dat de test faalt (zie het Implementation Plan).
 - Requirements volgens MoSCoW. Tests gekoppeld aan requirements (ISTQB).

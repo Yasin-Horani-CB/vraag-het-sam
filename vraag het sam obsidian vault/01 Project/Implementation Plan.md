@@ -32,10 +32,10 @@ flowchart TD
   GT -- yes --> RE["4. REFACTOR: clean up; tests stay green"]
   RE --> V["5. Update the vault"]
   V --> GC["Commit: feat(YAS-nn) … (green)"]
-  GC --> IR["6. Linear → In Review<br/>a fresh agent reviews and runs the tests again"]
-  IR --> OK{"Approved?"}
-  OK -- "changes requested" --> CH["Linear → In Progress<br/>comment with the findings"] --> G
-  OK -- yes --> M["7. Merge into main and push<br/>Linear → Done"]
+  GC --> IR["6. Push the branch, open a pull request<br/>Linear → In Review<br/>a fresh agent reviews; CI runs on the PR"]
+  IR --> OK{"Approved and CI green?"}
+  OK -- "changes requested or CI red" --> CH["Linear → In Progress<br/>comment with the findings"] --> G
+  OK -- yes --> M["7. Merge the pull request<br/>Linear → Done"]
   M --> RP["8. Report to Yasin and wait"]
   RP --> S
 ```
@@ -66,8 +66,9 @@ flowchart TD
 - Update the status in [[#Task order]] and add a row to the [[#Progress log]].
 - Commit as `feat(YAS-nn): <what> (green)` (or `fix`, `chore`, `docs`).
 
-### 6. Independent review (In Review)
-- In Linear, set the status to **In Review**.
+### 6. Pull request and independent review (In Review)
+- Push the branch and open a **pull request** to `main`. CI runs all its jobs on it ([[#CI pipeline and the protected main branch]]).
+- In Linear, set the status to **In Review** and add the PR link.
 - Claude starts a **fresh agent** and gives it only three things: the task's acceptance criteria, the branch, and the commands to run. It does **not** get Claude's own conclusions.
 - The reviewer:
   1. runs lint, the unit tests and the integration tests itself
@@ -77,9 +78,12 @@ flowchart TD
   5. answers **APPROVE** or **CHANGES REQUESTED**, with findings
 - If it requests changes, set the task back to **In Progress** in Linear with a comment that lists the findings, and return to step 3. After the fix, a new fresh agent reviews again.
 
-### 7. Merge and push
-- Merge the branch into `main` with `git merge --no-ff`. Run the tests once more on `main`. Push `main` and the branch.
-- In Linear, set the status to **Done** with a comment: what was built, the test results, the review verdict and the commit ids.
+### 7. Merge the pull request
+- Merge only when **both** are true: the review says APPROVE, and all CI checks on the PR are green.
+- Merge the PR on GitHub with a merge commit. `main` is protected, so GitHub refuses the merge while a check is red or the branch is behind `main` (since YAS-70).
+- Update the local `main` (`git pull`).
+- In Linear, set the status to **Done** with a comment: what was built, the test results, the review verdict, the PR link and the commit ids.
+- Changes made only to documentation also go through a pull request.
 
 ### 8. Report and wait
 - Claude reports to Yasin:
@@ -125,6 +129,8 @@ Run the commands from the code folder `vraag het sam/`.
 | Unit | one module at a time; ports replaced by fakes; no network, no database | local, CI | `uv run pytest -m "not integration"` |
 | Integration | real PostgreSQL + pgvector in real containers | Docker Compose, CI | `docker compose --profile test run --rm --build test` |
 | Smoke | the stack starts and `/health` answers | Docker Compose, CI | `docker compose up -d --build --wait`, then open http://localhost:8000/health |
+| Lock file | `uv.lock` still matches `pyproject.toml` | local, CI | `uv lock --check` |
+| Dependency audit | every locked package (runtime and dev) against the OSV database of known vulnerabilities | local, CI, weekly | `uv export --locked --all-groups --no-emit-project --format requirements-txt -o /tmp/requirements.txt` then `uv run pip-audit --strict --disable-pip --require-hashes --vulnerability-service osv -r /tmp/requirements.txt` |
 | Evaluation | the 50 questions, kept apart from development ([[Evaluation Strategy]]) | later (Phase 5) | — |
 
 - `--build` rebuilds the test image, so the integration tests are always the current ones.
@@ -141,10 +147,35 @@ Sometimes a review finds that existing, correct behaviour has no real test. A ne
 
 A test that survives a mutation is too weak. Sharpen it.
 
+A mutation script can lie, too (lesson from YAS-70). It must:
+- **check a baseline:** all tests pass on the unmutated copy before any mutation runs
+- **check that each mutation was applied:** the file really changed (watch out for CRLF line endings from the Windows checkout)
+- **restore from a saved copy:** `git checkout` brings back the last *commit*, not uncommitted work
+
+Otherwise a "killed" can come from the wrong file, and a "survived" from a mutation that never happened.
+
+## CI pipeline and the protected main branch
+`.github/workflows/ci.yml` (since YAS-37 and YAS-70) has three jobs, which run on every pull request, every push to `main`, every Monday at 06:17 UTC and on demand:
+
+| Job (status check) | What it guards |
+|---|---|
+| **Lint and unit tests** | `uv lock --check`, ruff check and format, unit tests |
+| **Dependency audit** | `pip-audit` on every locked package; a known vulnerability fails it. The weekly run finds new vulnerabilities without a code change |
+| **Docker Compose and integration tests** | builds the images, starts the stack, smoke-tests `/health`, runs the integration tests (these fail instead of skipping) |
+
+`main` is **protected** (since YAS-70):
+- changes arrive only through a pull request
+- all three checks must be green, on a branch that is up to date with `main`
+- no force push and no deletion
+- this also applies to admins
+
+When the audit finds a vulnerability: run `uv lock --upgrade-package <name>`, run the tests, and open a PR. If no fix exists yet, record the risk in the [[Risk Register]] and decide with Yasin.
+
 ## Git and naming
 - **Branch:** the Linear branch name (`yhorani/yas-nn-…`). Linear links the branch to the issue.
 - **Commits:** Conventional Commits with the issue key, for example `test(YAS-37): health endpoint (red)` and `feat(YAS-37): FastAPI skeleton with Docker Compose (green)`.
-- **`main`** holds only reviewed code with passing tests.
+- **`main`** holds only reviewed code with passing tests. It is protected: changes go through a pull request with green checks ([[#CI pipeline and the protected main branch]]).
+- **Pull request:** one per task, titled `YAS-nn: <task title>`. The description lists the acceptance criteria, the test results and the review verdict.
 
 ## Task order
 Claude builds the **code tasks** in this order. Yasin owns the **non-code tasks**. Some of those produce inputs that a code task needs (column *Needs*). If an order or dependency here differs from the relations in Linear, Linear wins; update this table.
@@ -153,6 +184,7 @@ Claude builds the **code tasks** in this order. Yasin owns the **non-code tasks*
 | # | Linear | Task | Needs | Status |
 |---|---|---|---|---|
 | 1 | YAS-37 | Project setup: FastAPI skeleton, Docker Compose, pgvector, pytest, ruff, CI | uv + Python 3.12, Docker | ✅ Done (2026-12-03) |
+| 1b | YAS-70 | CI: package vulnerability audit and protected `main` (asked for by Yasin on 2026-12-03) | #1 ✅ | 🔍 In Review |
 | 2 | YAS-38 | Embedding service in Docker (bge-m3) and the EmbeddingModel adapter | #1 ✅; provisional model **bge-m3** chosen on 2026-12-03 ([[ADR-004 Embedding Model]]) | ⏭️ Next |
 | 3 | YAS-39 | End-to-end RAG prototype on sample PDFs | #2; Claude API key and 2–3 sample PDFs (YAS-36) | ⏳ |
 | 4 | YAS-55 | PDF intake (docling) and admin add/replace/delete | #3; ADR-002 to ADR-004 decided (YAS-54) | ⏳ |
@@ -186,6 +218,23 @@ Tasks #1–#3 are Phase 0 prototype work, before the official start on 8 Feb 202
 | 2026-12-03 | YAS-37, review 1 | **APPROVE** with 5 SHOULD FIX points, all fixed in this task. **Red:** 7 new tests failed. **Green:** 32 unit tests and 4 integration tests pass. The app refuses to start without a valid `DATABASE_URL`; the engine is released at shutdown. Required integration tests fail instead of skipping (`REQUIRE_INTEGRATION=1`). The test image is rebuilt (`--build`). Stricter setup tests caught 7 of 7 mutations (review 1 found 5 that survived); see [[#Mutation evidence for YAS-37]]. | `aab16ae` (red) · `fa401e1` (green) |
 | 2026-12-03 | YAS-37, review 2 | **APPROVE**, with 2 SHOULD FIX points that are now fixed. Review 2 also confirmed that the 5 points from review 1 are fixed, using a clean-machine run (`git archive`, `--no-cache`, `--pull`). **Red:** 1 new test failed (`.dockerignore` must cover subfolders). **Green:** `.dockerignore` uses `**/` patterns, so the host `__pycache__` is no longer in the image. The non-root check also catches `USER 0:0`. Old command hints, the password wording and the Testcontainers line are corrected. | `576de54` (red) · `5bcc676` (green) |
 | 2026-12-03 | YAS-37, review 3 (focused on the review-2 fixes) | **APPROVE**, with no blockers and no SHOULD FIX points. The reviewer re-ran all 9 mutations (all killed) and a throwaway test build: 17 unwanted paths reached the image before the fix and 0 after. **Merged** into `main` and pushed. The GitHub Actions run 47123297269 is **green** for both jobs. Linear YAS-37 is **Done**. | `6010399` (merge) |
+| 2026-12-03 | YAS-70 | **Red:** 5 new tests failed (lock check, audit job, weekly and on-demand triggers, `pip-audit` as a dev dependency, README). 1 regression guard passed from the start (no step may pass silently); it is proven by mutation instead. **Green:** 39 unit tests pass, `ruff` is clean, `uv lock --check` is OK and `pip-audit` finds no known vulnerabilities in the locked packages. 8 of 8 CI mutations killed; see [[#Mutation evidence for YAS-70]]. | `1d4ff68` (red) · green: see the PR |
+
+### Mutation evidence for YAS-70
+Applied to `ci.yml` in a throwaway copy, inside a container, with a passing baseline first and a check that each mutation really changed the file (`mutate-ci.sh`, in the task's Linear comments).
+
+| # | Mutation (deliberate fault) | Caught by | Result |
+|---|---|---|---|
+| 1 | Unit-test step ends with `\|\| true` | `test_no_ci_step_can_pass_silently` | killed |
+| 2 | Audit step `continue-on-error: true` | same test | killed |
+| 3 | Audit job `continue-on-error: true` | same test | killed |
+| 4 | Unit-test step `if: false` | same test | killed |
+| 5 | `pip-audit` without `--strict` | `test_dependency_audit_job_checks_every_locked_package` | killed |
+| 6 | Export without `--all-groups` (dev tools not audited) | same test | killed |
+| 7 | `uv lock --check` replaced by `echo skipped` | `test_ci_checks_that_the_lock_file_matches_pyproject` | killed |
+| 8 | Weekly `schedule` removed | `test_dependency_audit_also_runs_weekly_and_on_demand` | killed |
+
+This closes the first known gap of YAS-37 below (a CI step with `if: false`, or `pytest … || true`).
 
 ### Mutation evidence for YAS-37
 Each mutation was applied to a throwaway copy of the repo, inside a container. The named test had to **fail**. The script is in the task's Linear comments; repeat it with `sh mutate.sh`.
@@ -203,7 +252,7 @@ Each mutation was applied to a throwaway copy of the repo, inside a container. T
 | 9 | `.dockerignore` excludes `__pycache__` only at the root | `test_dockerignore_also_excludes_secrets_and_caches_in_subfolders` | killed |
 
 Review 2 independently ran 11 variants of mutations 1–8 (all killed) and 25 of its own: 18 killed, 7 survived. One survivor, runtime `USER 0:0`, is now caught (mutation 2). The other 6 are known gaps for later tasks:
-- CI step with `if: false`, or `pytest … || true`
+- ~~CI step with `if: false`, or `pytest … || true`~~ (caught since YAS-70)
 - the probe logging the full driver message (needs a `caplog` test)
 - `connect_timeout` removed
 - `sqlalchemy` imported in `domain/` (needs an import-boundary test)
