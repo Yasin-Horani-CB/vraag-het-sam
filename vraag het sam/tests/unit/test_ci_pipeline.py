@@ -1,16 +1,29 @@
-"""YAS-70: the CI pipeline also guards the packages, and no CI step can pass silently.
+"""YAS-70: the CI pipeline also guards the packages, and no CI job or step can pass silently.
 
-The workflow is parsed, so a commented-out command does not count.
+The workflow is parsed, so a commented-out command does not count. The audit script is run for
+real, with a fake `uv` on the PATH, so its behaviour is tested and not its spelling.
 """
 
+import os
+import re
+import subprocess
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 
 PROJECT = Path(__file__).resolve().parents[2]  # the code folder "vraag het sam"
 REPO = PROJECT.parent
 AUDIT_JOB = "Dependency audit"
+AUDIT_SCRIPT = PROJECT / "scripts" / "audit-dependencies.sh"
+RISK_REGISTER = REPO / "vraag het sam obsidian vault" / "08 Findings" / "Risk Register.md"
+# Branch protection on main requires exactly these check names: a renamed job would never report.
+PROTECTED_CHECKS = {
+    "Lint and unit tests",
+    "Dependency audit",
+    "Docker Compose and integration tests",
+}
 
 
 def workflow() -> dict:
@@ -36,48 +49,43 @@ def run_commands(job: dict) -> list[str]:
     return commands
 
 
+def normalised_condition(value: object) -> str:
+    text = str(value).replace(" ", "").lower()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2]
+    return text
+
+
+# --- workflow -----------------------------------------------------------------------------------
+
+
 def test_ci_checks_that_the_lock_file_matches_pyproject() -> None:
     commands = [command for job in jobs_by_name().values() for command in run_commands(job)]
 
     assert any(command.startswith("uv lock --check") for command in commands)
 
 
-def test_dependency_audit_job_checks_every_locked_package() -> None:
+def test_ci_jobs_are_exactly_the_checks_that_protect_main() -> None:
+    assert set(jobs_by_name()) == PROTECTED_CHECKS
+
+
+def test_dependency_audit_job_verifies_hashes_then_runs_the_audit_script() -> None:
     commands = run_commands(jobs_by_name()[AUDIT_JOB])
 
-    exports = [command for command in commands if command.startswith("uv export --locked")]
-    assert exports, "audit the exact versions from uv.lock"
-    assert "--all-groups" in exports[0], "audit the dev tools too: CI runs them"
-    audits = [command for command in commands if command.startswith("uv run pip-audit")]
-    assert audits, "the job must run pip-audit"
-    for audit in audits:
-        assert "--strict" in audit and "-r" in audit.split(), audit
-
-
-def vulnerability_service(audit: str) -> str:
-    words = audit.split()
-    for flag in ("--vulnerability-service", "-s"):
-        if flag in words:
-            return words[words.index(flag) + 1].lower()
-    return "pypi"  # the pip-audit default
-
-
-def test_dependency_audit_asks_both_pypi_and_osv() -> None:
-    commands = run_commands(jobs_by_name()[AUDIT_JOB])
-    audits = [command for command in commands if command.startswith("uv run pip-audit")]
-
-    services = {vulnerability_service(audit) for audit in audits}
-    assert services >= {"pypi", "osv"}, (
-        f"audits ask only {sorted(services)}: PyPI also checks that the locked hashes are "
-        "the real ones, OSV adds the GitHub advisories"
-    )
+    sync = [i for i, c in enumerate(commands) if c.split()[:3] == ["uv", "sync", "--locked"]]
+    audit = [i for i, c in enumerate(commands) if c.startswith("sh scripts/audit-dependencies.sh")]
+    assert sync, "`uv sync --locked` is the step that verifies every package hash"
+    assert audit, "CI and local runs use the same audit script"
+    assert sync[0] < audit[0]
 
 
 def test_dependency_audit_also_runs_weekly_and_on_demand() -> None:
     on = triggers()
 
     assert "workflow_dispatch" in on, "start the audit by hand from the Actions tab"
-    assert on["schedule"] and on["schedule"][0]["cron"], "a weekly run finds new vulnerabilities"
+    _minute, _hour, day_of_month, month, day_of_week = on["schedule"][0]["cron"].split()
+    assert (day_of_month, month) == ("*", "*"), "every week, not once a month or a year"
+    assert re.fullmatch(r"[0-6]|sun|mon|tue|wed|thu|fri|sat", day_of_week.lower()), "one day a week"
 
 
 def test_pip_audit_is_a_locked_dev_dependency() -> None:
@@ -86,23 +94,157 @@ def test_pip_audit_is_a_locked_dev_dependency() -> None:
     assert any(req.startswith("pip-audit") for req in pyproject["dependency-groups"]["dev"])
 
 
-def test_no_ci_step_can_pass_silently() -> None:
+def test_no_ci_job_or_step_can_be_skipped_or_pass_silently() -> None:
+    parsed = workflow()
+    # With an explicit `shell: bash`, GitHub runs `bash -e -o pipefail`: a failing command inside
+    # a pipe (`pytest | tee log`) fails the step. The implicit default has no pipefail.
+    assert parsed["defaults"]["run"].get("shell") == "bash"
     for name, job in jobs_by_name().items():
+        # GitHub reports a skipped job as passed, also for a required check.
+        assert "if" not in job, f"{name}: a job-level `if` can skip a required check"
         assert not job.get("continue-on-error"), f"{name}: continue-on-error hides failures"
-        assert str(job.get("if", "")).strip().lower() != "false", f"{name} never runs"
         for step in job["steps"]:
             label = step.get("name", step.get("run", step.get("uses")))
             assert not step.get("continue-on-error"), f"{label}: continue-on-error hides failures"
-            condition = str(step.get("if", "")).replace(" ", "").lower()
-            assert condition not in {"false", "${{false}}"}, f"{label} never runs"
+            if "if" in step:
+                condition = normalised_condition(step["if"])
+                assert condition in {"failure()", "always()"}, f"{label}: `if` may skip it"
         for command in run_commands(job):
-            squeezed = command.replace(" ", "")
-            assert not squeezed.endswith(("||true", "||exit0", "||:")), (
-                f"{name}: `{command}` ignores its own failure"
-            )
+            assert "||" not in command, f"{name}: `{command}` can ignore its own failure"
 
 
-def test_readme_explains_how_to_run_the_dependency_audit() -> None:
+# --- audit script -------------------------------------------------------------------------------
+
+LOCKED_EXPORT = """\
+# This file was autogenerated by uv via the following command:
+#    uv export --locked --all-groups --no-emit-project --format requirements-txt
+colorama==0.4.6 ; sys_platform == 'win32' \\
+    --hash=sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44 \\
+    --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6
+fastapi==0.165.1 \\
+    --hash=sha256:1111111111111111111111111111111111111111111111111111111111111111
+tzdata==2025.2 ; sys_platform == 'win32' and python_full_version >= '3.12' \\
+    --hash=sha256:2222222222222222222222222222222222222222222222222222222222222222
+"""
+
+FAKE_UV = """\
+#!/bin/sh
+# Fake uv: records every call (one argument per line) and plays `export` and `run pip-audit`.
+n=$(( $(ls "$FAKE_DIR" | grep -c '^call\\.') + 1 ))
+printf '%s\\n' "$@" > "$FAKE_DIR/call.$n"
+if [ "$1" = export ]; then
+  while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
+  cp "$FAKE_DIR/export.txt" "$out"
+  exit "${FAKE_EXPORT_EXIT:-0}"
+fi
+if [ "$1" = run ] && [ "$2" = pip-audit ]; then
+  while [ $# -gt 0 ]; do [ "$1" = "-r" ] && req="$2"; shift; done
+  cp "$req" "$FAKE_DIR/seen.$n"
+  if [ -n "${FAKE_FAIL_SERVICE:-}" ] && grep -Eq "(^|=)$FAKE_FAIL_SERVICE\\$" "$FAKE_DIR/call.$n"
+  then exit 1; fi
+fi
+exit 0
+"""
+
+
+def run_audit_script(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess, list]:
+    fake_dir = tmp_path / "fake"
+    bin_dir = tmp_path / "bin"
+    fake_dir.mkdir()
+    bin_dir.mkdir()
+    (fake_dir / "export.txt").write_text(LOCKED_EXPORT, encoding="utf-8")
+    fake_uv = bin_dir / "uv"
+    fake_uv.write_text(FAKE_UV, encoding="utf-8")
+    fake_uv.chmod(0o755)
+    requirements = tmp_path / "requirements.txt"
+    result = subprocess.run(
+        ["sh", str(AUDIT_SCRIPT), str(requirements)],
+        cwd=PROJECT,
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_DIR": str(fake_dir),
+            **env,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    calls = []
+    for path in sorted(fake_dir.glob("call.*"), key=lambda p: int(p.suffix[1:])):
+        seen = fake_dir / f"seen.{path.suffix[1:]}"
+        args = path.read_text(encoding="utf-8").splitlines()
+        calls.append((args, seen.read_text(encoding="utf-8") if seen.exists() else None))
+    return result, calls
+
+
+def vulnerability_service(args: list[str]) -> str:
+    for i, arg in enumerate(args):
+        if arg in ("--vulnerability-service", "-s"):
+            return args[i + 1].lower()
+        if arg.startswith("--vulnerability-service="):
+            return arg.split("=", 1)[1].lower()
+    return "pypi"  # the pip-audit default
+
+
+def test_audit_script_asks_pypi_and_osv_about_every_locked_package(tmp_path: Path) -> None:
+    result, calls = run_audit_script(tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    exports = [args for args, _ in calls if args[0] == "export"]
+    assert len(exports) == 1
+    export = exports[0]
+    assert {"--locked", "--all-groups", "--no-emit-project"} <= set(export)
+    assert not [a for a in export if a.startswith(("--no-emit-package", "--only", "--no-group"))]
+    output = export[export.index("-o") + 1]
+
+    audits = [(args, seen) for args, seen in calls if args[:2] == ["run", "pip-audit"]]
+    assert {vulnerability_service(args) for args, _ in audits} == {"pypi", "osv"}
+    for args, seen in audits:
+        assert {"--strict", "--require-hashes", "--disable-pip"} <= set(args), args
+        assert "--dry-run" not in args, "a dry run never audits"
+        assert args[args.index("-r") + 1] == output, "audit exactly what was exported"
+        # Platform markers would make pip-audit skip win32-only packages on the Linux runner.
+        assert " ; " not in seen, "every locked package is audited, on every platform"
+        assert "colorama==0.4.6 \\" in seen and "tzdata==2025.2 \\" in seen
+        assert seen.count("--hash=sha256:") == LOCKED_EXPORT.count("--hash=sha256:")
+
+
+@pytest.mark.parametrize("service", ["pypi", "osv"])
+def test_audit_script_fails_when_an_audit_finds_something(tmp_path: Path, service: str) -> None:
+    result, calls = run_audit_script(tmp_path, FAKE_FAIL_SERVICE=service)
+
+    audited = [vulnerability_service(args) for args, _ in calls if args[:2] == ["run", "pip-audit"]]
+    assert service in audited, "the failing audit really ran"
+    assert result.returncode != 0, f"a finding from {service} must fail the script"
+
+
+def test_audit_script_fails_when_the_export_fails(tmp_path: Path) -> None:
+    result, calls = run_audit_script(tmp_path, FAKE_EXPORT_EXIT="2")
+
+    assert [args for args, _ in calls if args[0] == "export"], "the export really ran"
+    assert result.returncode != 0, "a failed export must fail the script"
+
+
+def test_audit_script_ignores_only_vulnerabilities_listed_in_the_risk_register() -> None:
+    script = AUDIT_SCRIPT.read_text(encoding="utf-8")
+    register = RISK_REGISTER.read_text(encoding="utf-8")
+
+    for vulnerability in re.findall(r"--ignore-vuln[= ]+\"?([\w.-]+)", script):
+        assert vulnerability in register, f"accepting {vulnerability} needs a Risk Register entry"
+
+
+# --- documentation ------------------------------------------------------------------------------
+
+
+def fenced_blocks(markdown: str) -> list[str]:
+    return re.findall(r"```[^\n]*\n(.*?)```", markdown, flags=re.DOTALL)
+
+
+def test_readme_shows_a_copy_paste_container_command_for_the_audit() -> None:
     readme = (PROJECT / "README.md").read_text(encoding="utf-8")
 
-    assert "uv run pip-audit" in readme
+    assert any(
+        "docker run" in block and "sh scripts/audit-dependencies.sh" in block
+        for block in fenced_blocks(readme)
+    )
